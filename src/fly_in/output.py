@@ -1,6 +1,6 @@
 """Turning the turn log into text: the required lines, colors, stats."""
 
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
 from .model import Zone
 from .planning import Plan, lane_length
@@ -36,7 +36,9 @@ COLORS: dict[str, int] = {
 # "rainbow" gets one of these per letter
 RAINBOW = (196, 208, 226, 40, 33, 129)
 
-DRONE_KEY = 0
+# 0 won't change thus final
+# mypy would complain otherwise
+DRONE_KEY: Final = 0
 
 
 def _fg(code: int) -> str:

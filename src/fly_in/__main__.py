@@ -4,7 +4,10 @@ from enum import IntEnum
 from pathlib import Path
 
 from .logs import Verbosity, configure
+from .output import format_stats, format_turn, stats
 from .parser import MapParser
+from .planning import plan
+from .simulation import Simulation
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +33,14 @@ def _split_flags(argv: list[str]) -> tuple[list[str], int]:
     return positional, verbosity
 
 
+def _fail(path: Path, e: Exception) -> int:
+    """Report a failed run on stderr; return the exit code."""
+    # full traceback only at -vv
+    logger.debug("%s failed", path, exc_info=True)
+    print(f"{type(e).__name__}: {e}", file=sys.stderr)
+    return 1
+
+
 def main(argv: list[str]) -> int:
     """Run simulation from a map file; return exit code."""
     argv, count = _split_flags(argv)
@@ -44,9 +55,7 @@ def main(argv: list[str]) -> int:
         network = MapParser(path).parse_file()
     except Exception as e:
         # print out extra info
-        logger.debug("%s failed to parse", path, exc_info=True)
-        print(f"{type(e).__name__}: {e}", file=sys.stderr)
-        return 1
+        return _fail(path, e)
 
     logger.info(
         "%s: %d drones, %d zones, %d connections",
@@ -55,6 +64,21 @@ def main(argv: list[str]) -> int:
         len(network.zones),
         len(network.connections),
     )
+
+    # only the expected failure (end unreachable); anything else is a bug
+    try:
+        p = plan(network)
+    except ValueError as e:
+        return _fail(path, e)
+
+    log = Simulation(network, p).run()
+
+    # colors in a terminal, plain text when piped to a file or grader
+    color = sys.stdout.isatty()
+    for turn in log:
+        print(format_turn(turn, color=color))
+
+    logger.info("stats:\n%s", format_stats(stats(log, p)))
     return 0
 
 
