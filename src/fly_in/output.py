@@ -3,7 +3,7 @@
 from typing import Final, NamedTuple
 
 from .model import Zone
-from .planning import Plan, lane_length
+from .planning import Plan
 from .simulation import Turn
 
 RESET = "\033[0m"
@@ -127,7 +127,7 @@ def stats(log: list[Turn], plan: Plan) -> Stats:
         lanes=len(set(plan.assignment)),  # remove dupes
         avg_turns=sum(landed.values()) / drones if drones else 0.0,
         avg_moves=moves / len(log) if log else 0.0,  # moves / turns
-        path_cost=sum(lane_length(plan.lanes[i]) for i in plan.assignment),
+        path_cost=sum(plan.lanes[i].length for i in plan.assignment),
     )
 
 

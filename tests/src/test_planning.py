@@ -3,9 +3,10 @@ from pathlib import Path
 import pytest
 from helpers import WriteMap
 
-from fly_in.model import Network, Zone
+from fly_in.lane import Lane
+from fly_in.model import Network
 from fly_in.parser import MapParser
-from fly_in.planning import lane_length, plan, score
+from fly_in.planning import Plan, Planner
 
 # two routes to goal: s-a-goal (2 turns) and s-l1-...-l9-goal (10 turns),
 # r is restricted and only on the third route s-r-goal (3 turns)
@@ -49,44 +50,50 @@ def network(write_map: WriteMap) -> Network:
     return MapParser(write_map(MAP)).parse_file()
 
 
-def _lane(network: Network, names: list[str]) -> list[Zone]:
+def _lane(network: Network, names: list[str]) -> Lane:
     by_name = {z.name: z for z in network.zones}
-    return [by_name[n] for n in names]
+    return Lane(tuple(by_name[n] for n in names))
 
 
-# ~~~~~ lane_length ~~~~~
+def _score(lanes: list[Lane], nb_drones: int) -> tuple[int, list[int]]:
+    """Plan.from_lanes, reduced to (turns, assignment) for short asserts."""
+    p = Plan.from_lanes(lanes, nb_drones)
+    return p.turns, p.assignment
+
+
+# ~~~~~ Lane.length ~~~~~
 def test_length_counts_zones_after_start(network: Network) -> None:
-    assert lane_length(_lane(network, SHORT)) == 2
+    assert _lane(network, SHORT).length == 2
 
 
 def test_length_restricted_costs_two(network: Network) -> None:
-    assert lane_length(_lane(network, RESTRICTED)) == 3
+    assert _lane(network, RESTRICTED).length == 3
 
 
 def test_length_start_only(network: Network) -> None:
-    assert lane_length(_lane(network, ["s"])) == 0
+    assert _lane(network, ["s"]).length == 0
 
 
-# ~~~~~ score ~~~~~
+# ~~~~~ Plan.from_lanes ~~~~~
 def test_one_lane_one_drone(network: Network) -> None:
-    assert score([_lane(network, SHORT)], 1) == (2, [0])
+    assert _score([_lane(network, SHORT)], 1) == (2, [0])
 
 
 def test_one_lane_queues_drones(network: Network) -> None:
     """First lands on turn L, then one more every turn."""
-    assert score([_lane(network, SHORT)], 3) == (4, [0, 0, 0])
+    assert _score([_lane(network, SHORT)], 3) == (4, [0, 0, 0])
 
 
 def test_equal_lanes_share_drones(network: Network) -> None:
     lanes = [_lane(network, SHORT), _lane(network, SHORT)]
-    turns, assignment = score(lanes, 4)
+    turns, assignment = _score(lanes, 4)
     assert turns == 3
     assert sorted(assignment) == [0, 0, 1, 1]
 
 
 def test_long_lane_unused_with_few_drones(network: Network) -> None:
     lanes = [_lane(network, SHORT), _lane(network, LONG)]
-    turns, assignment = score(lanes, 3)
+    turns, assignment = _score(lanes, 3)
     assert turns == 4
     assert assignment == [0, 0, 0]
 
@@ -94,30 +101,30 @@ def test_long_lane_unused_with_few_drones(network: Network) -> None:
 def test_long_lane_used_once_queue_is_long(network: Network) -> None:
     """Drone 10 would land on turn 11 on SHORT, on turn 10 on LONG."""
     lanes = [_lane(network, SHORT), _lane(network, LONG)]
-    turns, assignment = score(lanes, 10)
+    turns, assignment = _score(lanes, 10)
     assert assignment.count(1) == 1
     assert turns == 10
 
 
 def test_restricted_lane_is_longer(network: Network) -> None:
     lanes = [_lane(network, RESTRICTED), _lane(network, SHORT)]
-    assert score(lanes, 1) == (2, [1])
+    assert _score(lanes, 1) == (2, [1])
 
 
 def test_extra_lane_never_hurts(network: Network) -> None:
     short = _lane(network, SHORT)
     for nb in range(1, 15):
-        alone, _ = score([short], nb)
-        both, _ = score([short, _lane(network, LONG)], nb)
+        alone, _ = _score([short], nb)
+        both, _ = _score([short, _lane(network, LONG)], nb)
         assert both <= alone
 
 
 def test_no_lanes_raises() -> None:
     with pytest.raises(ValueError, match="no lanes"):
-        score([], 1)
+        _score([], 1)
 
 
-# ~~~~~ plan ~~~~~
+# ~~~~~ Planner.run ~~~~~
 MAPS_DIR = Path(__file__).parents[2] / "data" / "maps"
 
 # subject targets: the turn count each map must be solved within
@@ -138,8 +145,12 @@ TARGETS = {
 
 def _plan_map(name: str) -> tuple[Network, list[list[str]], int]:
     network = MapParser(MAPS_DIR / f"{name}.txt").parse_file()
-    p = plan(network)
-    return network, [[z.name for z in lane] for lane in p.lanes], p.turns
+    p = Planner(network).run()
+    return (
+        network,
+        [[z.name for z in lane.zones] for lane in p.lanes],
+        p.turns,
+    )
 
 
 def test_plan_simple_fork_uses_both_branches() -> None:
@@ -156,14 +167,14 @@ def test_plan_bottleneck_caps_lanes() -> None:
 
 
 def test_plan_one_drone_takes_shortest(network: Network) -> None:
-    p = plan(network)
-    assert [[z.name for z in lane] for lane in p.lanes] == [SHORT]
+    p = Planner(network).run()
+    assert [[z.name for z in lane.zones] for lane in p.lanes] == [SHORT]
     assert p.turns == 2
 
 
 def test_plan_assignment_covers_every_drone() -> None:
     network, lanes, _ = _plan_map("medium/03_priority_puzzle")
-    p = plan(network)
+    p = Planner(network).run()
     assert len(p.assignment) == len(network.drones)
     assert set(p.assignment) <= set(range(len(lanes)))
 
@@ -178,7 +189,7 @@ def test_plan_unreachable_raises(write_map: WriteMap) -> None:
         "connection: b-t\n"
     )
     with pytest.raises(ValueError, match="no route"):
-        plan(MapParser(path).parse_file())
+        Planner(MapParser(path).parse_file()).run()
 
 
 @pytest.mark.parametrize("name", sorted(TARGETS))

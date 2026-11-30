@@ -1,6 +1,6 @@
 """The planning graph: every zone split in two, every connection an arc.
 
-Built once from a Network. Pathfinding pushes flow along its arcs; the
+Built once from a Network. The planner pushes flow along its arcs; the
 flow left on them at the end is the plan.
 """
 
@@ -10,7 +10,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import NamedTuple
 
-from .cost import Cost, entry_cost, neg
+from .cost import ZERO, Cost
+from .lane import Lane
 from .model import Network, Zone
 
 
@@ -58,6 +59,16 @@ class Arc:
         if self.cap < 0:
             raise ValueError(f"negative capacity on {self.tail}->{self.head}")
 
+    def push(self) -> None:
+        """Send one more unit of flow along this arc: flow +1, twin -1.
+
+        Pushing a twin undoes one unit on the arc it mirrors.
+        """
+        # keep mypy happy
+        assert self.twin is not None
+        self.flow += 1
+        self.twin.flow -= 1
+
 
 class Graph:
     """The residual graph successive shortest paths runs on.
@@ -86,7 +97,7 @@ class Graph:
                 Node(zone, Side.IN),
                 zone_tail,
                 min(zone.capacity, nb_drones),
-                (0, 0),
+                ZERO,
             )
 
             # add zone.out -> neighbor.in arc
@@ -98,7 +109,7 @@ class Graph:
                     zone_tail,
                     Node(n, Side.IN),
                     conn.max_link_capacity,
-                    entry_cost(n),
+                    Cost.entering(n),
                 )
 
     def arcs_from(self, node: Node) -> list[Arc]:
@@ -129,12 +140,63 @@ class Graph:
                 pairs.append((arc, back))
         return pairs
 
+    def decompose(self) -> list[Lane]:
+        """Read the flow back as lanes.
+
+        Walks from source along arcs with flow left, using up one unit per
+        step, until the sink; once per unit leaving the source. The arcs'
+        flow is not changed.
+        """
+
+        # get all arcs with flow
+        remaining = {arc: arc.flow for arc in self.arcs() if arc.flow > 0}
+        nb_lanes = sum(
+            remaining.get(arc, 0) for arc in self.arcs_from(self.source)
+        )
+
+        lanes: list[Lane] = []
+        for _ in range(nb_lanes):
+            node = self.source
+            zones = [node.zone]
+
+            while node != self.sink:
+                # get remaining arc with flow, or none
+                arc = next(
+                    # get a or 0 if a not in remaminig
+                    # then skip 0 instead of crashing
+                    (
+                        a
+                        for a in self.arcs_from(node)
+                        if remaining.get(a, 0) > 0
+                    ),
+                    # default if next gets nothing, instead of StopIteration
+                    None,
+                )
+                # arc is none = none of arcs leading node have unused flow
+                # dead ends can never have flow!
+                if arc is None:
+                    raise ValueError(f"flow stops at {node}")
+                # remove flow
+                remaining[arc] -= 1
+
+                # z_in -> z_out arcs stay in the same zone
+                # skip adding, to not have zone in there twice
+                if arc.head.zone != arc.tail.zone:
+                    zones.append(arc.head.zone)
+                # skip to head of node
+                node = arc.head
+
+            # when sink reached,
+            # add list of zones as lane
+            lanes.append(Lane(tuple(zones)))
+        return lanes
+
     def _add_arc(self, tail: Node, head: Node, cap: int, cost: Cost) -> Arc:
         """Add an arc tail -> head and its twin, return the arc."""
         arc = Arc(tail, head, cap, cost)
         # twin starts with no room
         # only opens up once arc carries flow
-        twin = Arc(head, tail, 0, neg(cost))
+        twin = Arc(head, tail, 0, -cost)
         arc.twin = twin
         twin.twin = arc
 

@@ -17,7 +17,7 @@ from helpers import (
 from fly_in.graph import Arc, Graph, Node, Side
 from fly_in.model import Network
 from fly_in.parser import MapParser
-from fly_in.cost import entry_cost
+from fly_in.cost import Cost
 
 MAPS_DIR = Path(__file__).parents[2] / "data" / "maps"
 ALL_MAPS = sorted(MAPS_DIR.glob("*/*.txt"))
@@ -98,7 +98,7 @@ def test_twins_point_at_each_other(network: Network) -> None:
         assert arc.twin is not arc
         assert arc.twin.twin is arc
         assert (arc.twin.tail, arc.twin.head) == (arc.head, arc.tail)
-        assert arc.twin.cost == (-arc.cost[0], -arc.cost[1])
+        assert arc.twin.cost == -arc.cost
 
 
 def test_twins_start_closed(network: Network) -> None:
@@ -126,7 +126,7 @@ def test_every_connection_goes_both_ways(network: Network) -> None:
         for tail, head in ((a, b), (b, a)):
             arc = _link_arc(graph, tail.name, head.name)
             assert arc.cap == conn.max_link_capacity
-            assert arc.cost == entry_cost(head)
+            assert arc.cost == Cost.entering(head)
 
 
 def test_capacities_never_exceed_fleet(network: Network) -> None:
@@ -209,9 +209,9 @@ def test_link_cost_is_entry_cost_of_head(
             link("mid", "end"),
         ),
     )
-    assert _link_arc(graph, "start", "mid").cost == (turns, bonus)
+    assert _link_arc(graph, "start", "mid").cost == Cost(turns, bonus)
     # leaving mid costs whatever entering the head costs, not mid's type
-    assert _link_arc(graph, "mid", "start").cost == entry_cost(
+    assert _link_arc(graph, "mid", "start").cost == Cost.entering(
         graph.source.zone
     )
 
@@ -225,7 +225,7 @@ def test_zone_arc_is_free(write_map: WriteMap) -> None:
             link("mid", "end"),
         ),
     )
-    assert _zone_arc(graph, "mid").cost == (0, 0)
+    assert _zone_arc(graph, "mid").cost == Cost(0, 0)
 
 
 def test_blocked_zone_left_out(write_map: WriteMap) -> None:
@@ -266,4 +266,4 @@ def test_negative_capacity_rejected() -> None:
     network = MapParser(MAPS_DIR / "easy" / "01_linear_path.txt").parse_file()
     node = Node(network.start, Side.IN)
     with pytest.raises(ValueError, match="negative capacity"):
-        Arc(node, node, -1, (0, 0))
+        Arc(node, node, -1, Cost(0, 0))

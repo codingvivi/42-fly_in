@@ -10,7 +10,7 @@ import pytest
 
 from fly_in.__main__ import main
 from fly_in.parser import MapParser
-from fly_in.planning import Plan, plan
+from fly_in.planning import Plan, Planner
 from fly_in.simulation import Simulation
 
 EDGE_DIR = Path(__file__).parents[1] / "maps" / "edge"
@@ -19,14 +19,14 @@ EDGE_DIR = Path(__file__).parents[1] / "maps" / "edge"
 def _plan(name: str) -> tuple[Plan, int]:
     """Plan and replay one edge map; return the plan and turns flown."""
     network = MapParser(EDGE_DIR / f"{name}.txt").parse_file()
-    p = plan(network)
+    p = Planner(network).run()
     log = Simulation(network, p).run()
     return p, len(log)
 
 
 def _lane_names(p: Plan) -> list[list[str]]:
     """The plan's lanes as zone names, for readable asserts."""
-    return [[z.name for z in lane] for lane in p.lanes]
+    return [[z.name for z in lane.zones] for lane in p.lanes]
 
 
 @pytest.mark.parametrize("name", ["unreachable_end", "all_paths_blocked"])

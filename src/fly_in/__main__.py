@@ -8,7 +8,7 @@ from pathlib import Path
 from .logs import Verbosity, configure
 from .output import format_stats, format_turn, stats
 from .parser import MapParser
-from .planning import plan
+from .planning import Planner
 from .simulation import Simulation
 
 logger = logging.getLogger(__name__)
@@ -74,7 +74,7 @@ def main(argv: list[str]) -> int:
 
     # only the expected failure (end unreachable); anything else is a bug
     try:
-        p = plan(network)
+        p = Planner(network).run()
     except ValueError as e:
         return _fail(path, e)
 

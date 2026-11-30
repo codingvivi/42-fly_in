@@ -13,7 +13,7 @@ from fly_in.output import (
     stats,
 )
 from fly_in.parser import MapParser
-from fly_in.planning import plan
+from fly_in.planning import Planner
 from fly_in.simulation import Simulation, Turn
 
 MAPS_DIR = Path(__file__).parents[2] / "data" / "maps"
@@ -37,7 +37,7 @@ def _zone(name: str, color: str | None = None) -> Zone:
 
 def _run(write_map: WriteMap) -> list[str]:
     network = MapParser(write_map(RESTRICTED_MAP)).parse_file()
-    log = Simulation(network, plan(network)).run()
+    log = Simulation(network, Planner(network).run()).run()
     return [format_turn(turn) for turn in log]
 
 
@@ -90,7 +90,7 @@ def test_format_restricted_run(write_map: WriteMap) -> None:
 def test_color_keeps_text(write_map: WriteMap) -> None:
     """Stripping the escape codes gives back the plain line."""
     network = MapParser(write_map(RESTRICTED_MAP)).parse_file()
-    log = Simulation(network, plan(network)).run()
+    log = Simulation(network, Planner(network).run()).run()
     for turn in log:
         colored = format_turn(turn, color=True)
         assert re.sub(r"\033\[[0-9;]*m", "", colored) == format_turn(turn)
@@ -98,7 +98,7 @@ def test_color_keeps_text(write_map: WriteMap) -> None:
 
 def test_color_paints_zone_dims_connection(write_map: WriteMap) -> None:
     network = MapParser(write_map(RESTRICTED_MAP)).parse_file()
-    first, second, *_ = Simulation(network, plan(network)).run()
+    first, second, *_ = Simulation(network, Planner(network).run()).run()
     assert format_turn(first, color=True) == f"D1-\033[2ms-r{RESET}"
     assert f"\033[38;5;196mr{RESET}" in format_turn(second, color=True)
 
@@ -106,7 +106,7 @@ def test_color_paints_zone_dims_connection(write_map: WriteMap) -> None:
 # ~~~~~ stats ~~~~~
 def test_stats_restricted_run(write_map: WriteMap) -> None:
     network = MapParser(write_map(RESTRICTED_MAP)).parse_file()
-    p = plan(network)
+    p = Planner(network).run()
     s = stats(Simulation(network, p).run(), p)
     assert s.turns == 4
     assert s.drones == 2
@@ -121,7 +121,7 @@ def test_stats_restricted_run(write_map: WriteMap) -> None:
 )
 def test_stats_match_plan(path: Path) -> None:
     network = MapParser(path).parse_file()
-    p = plan(network)
+    p = Planner(network).run()
     s = stats(Simulation(network, p).run(), p)
     assert s.turns == p.turns
     assert s.drones == len(network.drones)

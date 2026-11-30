@@ -1,26 +1,25 @@
+"""The search, pushing flow and reading lanes back: Planner and Graph."""
+
 from pathlib import Path
 
 import pytest
 from helpers import WriteMap
 
-from fly_in.cost import ZERO, Cost, add, entry_cost, sub
-from fly_in.graph import Arc, Graph, Node, Side
+from fly_in.cost import ZERO, Cost
+from fly_in.graph import Arc, Graph, Side
 from fly_in.model import Network
 from fly_in.parser import MapParser
-from fly_in.pathfinding import (
-    augment,
-    decompose,
-    residual_path,
-    shortest_path,
-)
+from fly_in.planning import Planner
 
 MAPS_DIR = Path(__file__).parents[2] / "data" / "maps"
 ALL_MAPS = sorted(MAPS_DIR.glob("*/*.txt"))
 
 
 def _names(network: Network) -> list[str] | None:
-    path = shortest_path(network)
-    return None if path is None else [z.name for z in path]
+    """Zones the first search visits, or None if there is no route."""
+    planner = Planner(network)
+    path, _ = planner.search()
+    return None if path is None else _zone_names(planner.graph, path)
 
 
 @pytest.fixture
@@ -29,10 +28,11 @@ def linear_network() -> Network:
 
 
 def test_linear(linear_network: Network) -> None:
-    path = shortest_path(linear_network)
+    planner = Planner(linear_network)
+    path, _ = planner.search()
     assert path is not None
-    assert path[0] == linear_network.start
-    assert path[-1] == linear_network.end
+    assert path[0].tail == planner.graph.source
+    assert path[-1].head == planner.graph.sink
 
 
 def test_restricted_costs_more(write_map: WriteMap) -> None:
@@ -95,14 +95,14 @@ connection: start-b
 connection: b-goal
 """
     network = MapParser(write_map(map_txt)).parse_file()
-    assert shortest_path(network) is None
+    assert _names(network) is None
 
 
-# ~~~~~ residual_path ~~~~~
+# ~~~~~ search ~~~~~
 def _path_cost(path: list[Arc]) -> Cost:
     total = ZERO
     for arc in path:
-        total = add(total, arc.cost)
+        total = total + arc.cost
     return total
 
 
@@ -113,42 +113,24 @@ def _zone_names(graph: Graph, path: list[Arc]) -> list[str]:
     return names
 
 
-# stand-in for the SSP loop's potential update
-def _update(h: dict[Node, Cost], dist: dict[Node, Cost]) -> None:
-    for node, d in dist.items():
-        h[node] = add(h.get(node, ZERO), d)
-
-
 @pytest.mark.parametrize(
     "path", ALL_MAPS, ids=lambda p: f"{p.parent.name}/{p.stem}"
 )
-def test_first_search_matches_shortest_path(path: Path) -> None:
-    """With no flow and h = 0 it is plain Dijkstra on the split graph.
-
-    Compared by cost, not by route: equal-cost routes may tie-break
-    differently between the two searches.
-    """
-    network = MapParser(path).parse_file()
-    zones = shortest_path(network)
-    assert zones is not None
-    expected = ZERO
-    for z in zones[1:]:
-        expected = add(expected, entry_cost(z))
-
-    graph = Graph(network)
-    arcs, dist = residual_path(graph, {})
+def test_first_search_distance_is_real_cost(path: Path) -> None:
+    """With no flow and h = 0 it is plain Dijkstra on the split graph."""
+    planner = Planner(MapParser(path).parse_file())
+    graph = planner.graph
+    arcs, dist = planner.search()
     assert arcs is not None
     assert arcs[0].tail == graph.source
     assert arcs[-1].head == graph.sink
-    assert _path_cost(arcs) == expected
     # with h = 0 reduced distances are real distances
-    assert dist[graph.sink] == expected
+    assert dist[graph.sink] == _path_cost(arcs)
 
 
 def test_path_arcs_are_chained() -> None:
     network = MapParser(MAPS_DIR / "easy" / "02_simple_fork.txt").parse_file()
-    graph = Graph(network)
-    arcs, _ = residual_path(graph, {})
+    arcs, _ = Planner(network).search()
     assert arcs is not None
     for prev, nxt in zip(arcs, arcs[1:]):
         assert prev.head == nxt.tail
@@ -157,10 +139,11 @@ def test_path_arcs_are_chained() -> None:
 def test_full_arcs_are_skipped() -> None:
     """Once the only exit from the source is full, there is no path."""
     network = MapParser(MAPS_DIR / "easy" / "01_linear_path.txt").parse_file()
-    graph = Graph(network)
+    planner = Planner(network)
+    graph = planner.graph
     for arc in graph.arcs_from(graph.source):
         arc.flow = arc.cap
-    arcs, dist = residual_path(graph, {})
+    arcs, dist = planner.search()
     assert arcs is None
     assert graph.sink not in dist
 
@@ -173,10 +156,10 @@ end_hub: goal 2 0
 connection: start-b
 connection: b-goal
 """
-    graph = Graph(MapParser(write_map(map_txt)).parse_file())
-    arcs, dist = residual_path(graph, {})
+    planner = Planner(MapParser(write_map(map_txt)).parse_file())
+    arcs, dist = planner.search()
     assert arcs is None
-    assert set(dist) == {graph.source}
+    assert set(dist) == {planner.graph.source}
 
 
 # s-a-b-t is shortest, but taking it blocks b for s-x1-x2-b and leaves
@@ -214,64 +197,61 @@ def _a_to_b(graph: Graph) -> Arc:
     return arc
 
 
-def test_reroute_through_twin(write_map: WriteMap) -> None:
-    graph = Graph(MapParser(write_map(REROUTE_MAP)).parse_file())
-    h: dict[Node, Cost] = {}
+def _push(path: list[Arc]) -> None:
+    for arc in path:
+        arc.push()
 
-    first, dist = residual_path(graph, h)
+
+def test_reroute_through_twin(write_map: WriteMap) -> None:
+    planner = Planner(MapParser(write_map(REROUTE_MAP)).parse_file())
+    graph = planner.graph
+
+    first, dist = planner.search()
     assert first is not None
     assert _zone_names(graph, first) == ["s", "a", "b", "t"]
-    augment(first)
-    _update(h, dist)
+    _push(first)
+    planner.update_potentials(dist)
 
-    second, _ = residual_path(graph, h)
+    second, _ = planner.search()
     assert second is not None
     assert _zone_names(graph, second) == [
         "s", "x1", "x2", "b", "a", "y1", "y2", "t",
     ]
-    augment(second)
+    _push(second)
     # the two lanes cross a->b in opposite directions: they cancel out
     assert _a_to_b(graph).flow == 0
     # 4 + 4 turns for s-a-y1-y2-t and s-x1-x2-b-t
-    assert add(_path_cost(first), _path_cost(second)) == (8, 0)
+    assert _path_cost(first) + _path_cost(second) == Cost(8, 0)
 
 
 def test_reduced_costs_stay_non_negative(write_map: WriteMap) -> None:
     """After h += dist, every arc with room has reduced cost >= 0."""
-    graph = Graph(MapParser(write_map(REROUTE_MAP)).parse_file())
-    h: dict[Node, Cost] = {}
-    first, dist = residual_path(graph, h)
-    assert first is not None
-    augment(first)
-    _update(h, dist)
+    planner = Planner(MapParser(write_map(REROUTE_MAP)).parse_file())
+    assert planner.add_lane()
+    # add_lane doesn't return dist: the nodes it reached are those in h
+    reached = set(planner.h)
 
-    for node in list(graph._arcs_from):
-        for arc in graph.arcs_from(node):
-            # unreached nodes can't be reached later either: skip them
-            if arc.residual > 0 and arc.tail in dist:
-                reduced = sub(
-                    add(arc.cost, h.get(arc.tail, ZERO)),
-                    h.get(arc.head, ZERO),
-                )
-                assert reduced >= ZERO
+    for arc in planner.graph.arcs():
+        # unreached nodes can't be reached later either: skip them
+        if arc.residual > 0 and arc.tail in reached:
+            assert planner.reduced_cost(arc) >= ZERO
 
 
 def test_stale_potentials_raise(write_map: WriteMap) -> None:
     """Skipping the potential update lets a twin's negative cost through."""
-    graph = Graph(MapParser(write_map(REROUTE_MAP)).parse_file())
-    first, _ = residual_path(graph, {})
+    planner = Planner(MapParser(write_map(REROUTE_MAP)).parse_file())
+    first, _ = planner.search()
     assert first is not None
-    augment(first)
+    _push(first)
     with pytest.raises(ValueError, match="negative reduced cost"):
-        residual_path(graph, {})
+        planner.search()
 
 
-# ~~~~~ augment ~~~~~
-def test_augment_moves_one_unit(linear_network: Network) -> None:
-    graph = Graph(linear_network)
-    path, _ = residual_path(graph, {})
+# ~~~~~ push ~~~~~
+def test_push_moves_one_unit(linear_network: Network) -> None:
+    path, _ = Planner(linear_network).search()
     assert path is not None
-    augment(path)
+    _push(path)
     for arc in path:
         assert arc.twin is not None
         assert arc.flow == 1
@@ -280,43 +260,38 @@ def test_augment_moves_one_unit(linear_network: Network) -> None:
         assert arc.twin.residual == 1
 
 
-def test_augment_until_full(linear_network: Network) -> None:
-    """Every augment uses up one unit of the bottleneck."""
-    graph = Graph(linear_network)
-    path, _ = residual_path(graph, {})
+def test_add_lane_until_full(linear_network: Network) -> None:
+    """Every lane uses up one unit of the bottleneck."""
+    planner = Planner(linear_network)
+    path, _ = planner.search()
     assert path is not None
     bottleneck = min(arc.cap for arc in path)
     for _ in range(bottleneck):
-        path, _ = residual_path(graph, {})
-        assert path is not None
-        augment(path)
-    assert residual_path(graph, {})[0] is None
+        assert planner.add_lane()
+    assert not planner.add_lane()
 
 
-def test_augment_twin_undoes_arc(write_map: WriteMap) -> None:
+def test_push_twin_undoes_arc(write_map: WriteMap) -> None:
     graph = Graph(MapParser(write_map(REROUTE_MAP)).parse_file())
     a_to_b = _a_to_b(graph)
     assert a_to_b.twin is not None
-    augment([a_to_b])
-    augment([a_to_b.twin])
+    a_to_b.push()
+    a_to_b.twin.push()
     assert a_to_b.flow == 0
     assert a_to_b.twin.flow == 0
 
 
 # ~~~~~ opposing flow ~~~~~
-def _run_ssp(graph: Graph, nb_drones: int) -> int:
-    """Stand-in for the SSP loop: augment until full or one lane a drone.
+def _run_ssp(network: Network, nb_lanes: int) -> tuple[Graph, int]:
+    """Add lanes until full or nb_lanes; no scoring, unlike Planner.run.
 
-    Returns how many lanes were added.
+    Returns the graph and how many lanes were added.
     """
-    h: dict[Node, Cost] = {}
-    for added in range(nb_drones):
-        path, dist = residual_path(graph, h)
-        if path is None:
-            return added
-        augment(path)
-        _update(h, dist)
-    return nb_drones
+    planner = Planner(network)
+    for added in range(nb_lanes):
+        if not planner.add_lane():
+            return planner.graph, added
+    return planner.graph, nb_lanes
 
 
 @pytest.mark.parametrize(
@@ -324,16 +299,14 @@ def _run_ssp(graph: Graph, nb_drones: int) -> int:
 )
 def test_no_opposing_flow(path: Path) -> None:
     network = MapParser(path).parse_file()
-    graph = Graph(network)
-    _run_ssp(graph, len(network.drones))
+    graph, _ = _run_ssp(network, len(network.drones))
     assert graph.opposing_flows() == []
 
 
 def test_no_opposing_flow_after_reroute(write_map: WriteMap) -> None:
     """The map built to make a lane run a->b backwards still ends clean."""
     network = MapParser(write_map(REROUTE_MAP)).parse_file()
-    graph = Graph(network)
-    _run_ssp(graph, len(network.drones))
+    graph, _ = _run_ssp(network, len(network.drones))
     assert graph.opposing_flows() == []
 
 
@@ -347,31 +320,30 @@ def test_opposing_flow_is_found(write_map: WriteMap) -> None:
         and arc.tail.zone.name == "b"
         and arc.head.zone.name == "a"
     ]
-    augment([a_to_b, b_to_a])
+    _push([a_to_b, b_to_a])
     assert graph.opposing_flows() == [(a_to_b, b_to_a)]
 
 
 # ~~~~~ decompose ~~~~~
 def _lane_names(graph: Graph) -> list[list[str]]:
-    return [[z.name for z in lane] for lane in decompose(graph)]
+    return [[z.name for z in lane.zones] for lane in graph.decompose()]
 
 
 def test_decompose_no_flow(linear_network: Network) -> None:
-    assert decompose(Graph(linear_network)) == []
+    assert Graph(linear_network).decompose() == []
 
 
-def test_decompose_one_lane_is_shortest_path(
-    linear_network: Network,
-) -> None:
-    graph = Graph(linear_network)
-    _run_ssp(graph, 1)
-    assert decompose(graph) == [shortest_path(linear_network)]
+def test_decompose_one_lane_is_the_route(linear_network: Network) -> None:
+    graph, _ = _run_ssp(linear_network, 1)
+    assert _lane_names(graph) == [
+        ["start", "waypoint1", "waypoint2", "goal"]
+    ]
 
 
 def test_decompose_fork_uses_both_branches() -> None:
     network = MapParser(MAPS_DIR / "easy" / "02_simple_fork.txt").parse_file()
-    graph = Graph(network)
-    assert _run_ssp(graph, 2) == 2
+    graph, added = _run_ssp(network, 2)
+    assert added == 2
     lanes = _lane_names(graph)
     assert {lane[2] for lane in lanes} == {"path_a", "path_b"}
 
@@ -381,16 +353,15 @@ def test_decompose_repeats_shared_lane() -> None:
     network = MapParser(
         MAPS_DIR / "easy" / "03_basic_capacity.txt"
     ).parse_file()
-    graph = Graph(network)
-    assert _run_ssp(graph, len(network.drones)) == 2
+    graph, added = _run_ssp(network, len(network.drones))
+    assert added == 2
     route = ["start", "bottleneck", "wide_area", "goal"]
     assert _lane_names(graph) == [route, route]
 
 
 def test_decompose_after_reroute(write_map: WriteMap) -> None:
     """Lanes are the swapped halves, not the routes the searches found."""
-    graph = Graph(MapParser(write_map(REROUTE_MAP)).parse_file())
-    _run_ssp(graph, 2)
+    graph, _ = _run_ssp(MapParser(write_map(REROUTE_MAP)).parse_file(), 2)
     assert sorted(_lane_names(graph)) == [
         ["s", "a", "y1", "y2", "t"],
         ["s", "x1", "x2", "b", "t"],
@@ -398,10 +369,9 @@ def test_decompose_after_reroute(write_map: WriteMap) -> None:
 
 
 def test_decompose_leaves_flow_alone(write_map: WriteMap) -> None:
-    graph = Graph(MapParser(write_map(REROUTE_MAP)).parse_file())
-    _run_ssp(graph, 2)
+    graph, _ = _run_ssp(MapParser(write_map(REROUTE_MAP)).parse_file(), 2)
     before = [arc.flow for arc in graph.arcs()]
-    decompose(graph)
+    graph.decompose()
     assert [arc.flow for arc in graph.arcs()] == before
 
 
@@ -413,9 +383,9 @@ def test_decompose_dead_end_raises(write_map: WriteMap) -> None:
         for arc in graph.arcs_from(graph.source)
         if arc.cap > 0 and arc.head.zone.name == "a"
     ]
-    augment([s_to_a])
+    s_to_a.push()
     with pytest.raises(ValueError, match="flow stops"):
-        decompose(graph)
+        graph.decompose()
 
 
 @pytest.mark.parametrize(
@@ -423,10 +393,9 @@ def test_decompose_dead_end_raises(write_map: WriteMap) -> None:
 )
 def test_decompose_all_maps(path: Path) -> None:
     network = MapParser(path).parse_file()
-    graph = Graph(network)
-    added = _run_ssp(graph, len(network.drones))
-    lanes = decompose(graph)
+    graph, added = _run_ssp(network, len(network.drones))
+    lanes = graph.decompose()
     assert len(lanes) == added
     for lane in lanes:
-        assert lane[0] == network.start
-        assert lane[-1] == network.end
+        assert lane.zones[0] == network.start
+        assert lane.zones[-1] == network.end

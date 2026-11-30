@@ -10,6 +10,7 @@ from .model import (
     Zone,
     ZoneType,
 )
+from .lane import Lane
 from .occupancy import Occupancy
 from .planning import Plan
 
@@ -23,7 +24,7 @@ class Flight(NamedTuple):
     """
 
     drone: Drone
-    lane: list[Zone]
+    lane: Lane
     departure_turn: int
 
 
@@ -33,7 +34,7 @@ def flights(network: Network, plan: Plan) -> list[Flight]:
     Drones are sent in id order, the k-th one on lane plan.assignment[k].
     A lane takes one new drone per turn, so the n-th drone on a lane
     (counting from 0) departs on turn n + 1 and lands on turn L + n,
-    the same number score() predicted.
+    the same number Plan.from_lanes predicted.
     """
 
     # The drone name is genned by ID but if it wasn't this would fix it
@@ -83,7 +84,9 @@ class Simulation:
 
     def done(self) -> bool:
         """True once every drone has reached the end of its lane."""
-        return all(self._pos[f.drone] == len(f.lane) - 1 for f in self.flights)
+        return all(
+            self._pos[f.drone] == len(f.lane.zones) - 1 for f in self.flights
+        )
 
     def run(self) -> list[Turn]:
         """Step until every drone is delivered; return the turn log."""
@@ -103,11 +106,11 @@ class Simulation:
 
             # if not at departure turn
             # or delivered already
-            if turn < f.departure_turn or pos == len(f.lane) - 1:
+            if turn < f.departure_turn or pos == len(f.lane.zones) - 1:
                 continue
 
-            nxt = f.lane[pos + 1]
-            link = self._link[frozenset((f.lane[pos], nxt))]
+            nxt = f.lane.zones[pos + 1]
+            link = self._link[frozenset((f.lane.zones[pos], nxt))]
             # if drone is sitting on a connection
             # (only happens for restricted)
             if self.occupancy[f.drone] is link:

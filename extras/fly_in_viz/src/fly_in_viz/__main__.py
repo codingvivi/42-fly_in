@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from fly_in.parser import MapParser
-from fly_in.planning import plan
+from fly_in.planning import Planner
 from fly_in.simulation import Simulation
 
 from .visual import Visualizer
@@ -17,7 +17,7 @@ def main(argv: list[str]) -> int:
         return 2
     try:
         network = MapParser(Path(argv[1])).parse_file()
-        log = Simulation(network, plan(network)).run()
+        log = Simulation(network, Planner(network).run()).run()
     except Exception as e:
         print(f"{type(e).__name__}: {e}", file=sys.stderr)
         return 1

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from fly_in.model import Connection, Network
 from fly_in.parser import MapParser
-from fly_in.planning import plan
+from fly_in.planning import Planner
 from fly_in.simulation import Simulation, Turn
 from fly_in_viz import crowds, frames
 
@@ -22,7 +22,7 @@ def _run(tmp_path: Path) -> tuple[Network, list[Turn]]:
     path = tmp_path / "map.txt"
     path.write_text(RESTRICTED_MAP)
     network = MapParser(path).parse_file()
-    return network, Simulation(network, plan(network)).run()
+    return network, Simulation(network, Planner(network).run()).run()
 
 
 def test_one_frame_per_turn_plus_start(tmp_path: Path) -> None:
