@@ -6,10 +6,9 @@ from functools import cached_property
 from pydantic import model_validator
 from pydantic.dataclasses import dataclass
 
-from fly_in.model.occupiable import Occupiable
-
 from .connection import Connection
 from .drones import Drone
+from .occupiable import Occupiable
 from .zone import Zone
 
 

@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import NamedTuple
 
-from fly_in.cost import Cost, entry_cost, neg
-from fly_in.model import Network, Zone
+from .cost import Cost, entry_cost, neg
+from .model import Network, Zone
 
 
 class Side(Enum):
