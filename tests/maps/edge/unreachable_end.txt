@@ -1,0 +1,11 @@
+# Edge: start and end live in two separate pieces of the map.
+# Expected: no route, clean error and exit code 1.
+nb_drones: 3
+
+start_hub: start 0 0
+hub: island_a 1 0
+hub: island_b 2 0
+end_hub: goal 3 0
+
+connection: start-island_a
+connection: island_b-goal

@@ -1,3 +1,5 @@
+"""What zones and connections have in common: a name and a capacity."""
+
 from abc import ABC, abstractmethod
 from typing import Annotated
 

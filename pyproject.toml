@@ -31,4 +31,5 @@ packages = ["src/fly_in"]
 [tool.pytest.ini_options]
 # pathing for tests 
 pythonpath = ["tests"]
+testpaths = ["tests"]
 addopts = "--strict-markers"

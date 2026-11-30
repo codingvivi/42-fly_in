@@ -1,3 +1,5 @@
+"""Command line entry point: python -m fly_in [-v|-vv] <map-file>."""
+
 import logging
 import sys
 from enum import IntEnum
@@ -15,11 +17,16 @@ logger = logging.getLogger(__name__)
 # IntEnum, not Enum: these index sys.argv, and a plain Enum member is not
 # an int, so argv[CliArgs.PATH] raises TypeError
 class CliArgs(IntEnum):
+    """Positions of the positional arguments in argv."""
+
     PATH = 1
 
 
 def _split_flags(argv: list[str]) -> tuple[list[str], int]:
-    """Remove flags"""
+    """Split argv into positional args and a verbosity count.
+
+    Every -v, -vv, -vvv... adds its number of v's to the count.
+    """
     positional: list[str] = argv[:1]
     verbosity = 0
 

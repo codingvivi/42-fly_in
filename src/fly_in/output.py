@@ -42,6 +42,7 @@ DRONE_KEY: Final = 0
 
 
 def _fg(code: int) -> str:
+    """ANSI escape that sets the text color to 256-color code."""
     return f"\033[38;5;{code}m"
 
 

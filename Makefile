@@ -140,7 +140,7 @@ stage:
 	rsync -a --filter=':- .gitignore' \
 		--exclude='.git/' --exclude='.jj/' --exclude='.hypothesis/' \
 		--exclude='$(DIST_DIR)/' --exclude='$(TEST_DIR)/' --exclude='$(VENDOR_DIR)/'\
-		--exclude='$(DOCS_DIR)'\
+		--exclude='$(DOCS_DIR)' --exclude='extras/'\
 		./ $(STAGE_DIR)/
 	cp .gitignore $(STAGE_DIR)/.gitignore
 

@@ -1,3 +1,5 @@
+"""Replaying a plan turn by turn: who departs when, and every move."""
+
 from typing import NamedTuple
 
 from .model import (
@@ -68,6 +70,7 @@ class Simulation:
     """
 
     def __init__(self, network: Network, plan: Plan) -> None:
+        """Turn the plan into flights and put every drone at start."""
         self.network = network
         self.flights = flights(network, plan)
         self.occupancy = Occupancy(network.drones, network.start)

@@ -11,6 +11,7 @@ class Occupancy(Mapping[Drone, Occupiable]):
     """A drone -> place mapping"""
 
     def __init__(self, drones: frozenset[Drone], start: Zone) -> None:
+        """Place every drone at start."""
         # build initial dict with all drones at start
         self._at: dict[Drone, Occupiable] = dict.fromkeys(drones, start)
         # so i dont have to scan each drone per count querry
@@ -23,9 +24,11 @@ class Occupancy(Mapping[Drone, Occupiable]):
         return self._at[drone]
 
     def __len__(self) -> int:
+        """Number of drones tracked."""
         return len(self._at)
 
     def __iter__(self) -> Iterator[Drone]:
+        """Iterate over the drones tracked."""
         return iter(self._at)
 
     def occupants(self, place: Occupiable) -> int:

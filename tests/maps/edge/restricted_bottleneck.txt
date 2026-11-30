@@ -1,0 +1,11 @@
+# Edge: the only way through is a restricted zone that holds 1 drone.
+# Each drone spends a turn on the connection, then a turn in gate.
+# Lane length 2 + 1 = 3, 3 drones -> last one lands on 3 + 2 = 5.
+nb_drones: 3
+
+start_hub: start 0 0
+hub: gate 1 0 [zone=restricted]
+end_hub: goal 2 0
+
+connection: start-gate
+connection: gate-goal

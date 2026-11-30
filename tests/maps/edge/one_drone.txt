@@ -1,0 +1,15 @@
+# Edge: a single drone with a short and a long branch.
+# Expected: one lane, the short one, 2 turns.
+nb_drones: 1
+
+start_hub: start 0 0
+hub: short 1 0
+hub: long1 1 1
+hub: long2 2 1
+end_hub: goal 2 0
+
+connection: start-short
+connection: short-goal
+connection: start-long1
+connection: long1-long2
+connection: long2-goal

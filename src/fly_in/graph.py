@@ -1,3 +1,9 @@
+"""The planning graph: every zone split in two, every connection an arc.
+
+Built once from a Network. Pathfinding pushes flow along its arcs; the
+flow left on them at the end is the plan.
+"""
+
 from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -9,6 +15,8 @@ from fly_in.model import Network, Zone
 
 
 class Side(Enum):
+    """Which half of a split zone: drones arrive at IN, leave from OUT."""
+
     IN = "in"
     OUT = "out"
 
@@ -26,6 +34,12 @@ class Node(NamedTuple):
 # and endlessly recurse on twin
 @dataclass(eq=False)
 class Arc:
+    """A one-way edge tail -> head that can carry up to cap drones.
+
+    flow is how many lanes use it right now. twin is the reverse arc
+    (cap 0, cost negated) that lets a later search undo that flow.
+    """
+
     tail: Node
     head: Node
     cap: int
@@ -36,15 +50,24 @@ class Arc:
 
     @property
     def residual(self) -> int:
+        """Room left: how many more units of flow this arc can take."""
         return self.cap - self.flow
 
     def __post_init__(self) -> None:
+        """Reject a negative capacity, which no map can produce."""
         if self.cap < 0:
             raise ValueError(f"negative capacity on {self.tail}->{self.head}")
 
 
 class Graph:
+    """The residual graph successive shortest paths runs on.
+
+    source is start's OUT half, sink is end's IN half. Blocked zones are
+    left out entirely, so no arc ever leads into one.
+    """
+
     def __init__(self, network: Network):
+        """Split every passable zone and add an arc per connection side."""
         self._arcs_from: dict[Node, list[Arc]] = defaultdict(list)
 
         self.source = Node(network.start, Side.OUT)

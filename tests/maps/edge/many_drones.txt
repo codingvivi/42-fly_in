@@ -1,0 +1,11 @@
+# Edge: far more drones than the map can move at once.
+# mid holds 3, so 3 drones go per turn: 1000 drones, lane length 2,
+# 3 lanes -> the last of 334 on a lane lands on 2 + 333 = 335.
+nb_drones: 1000
+
+start_hub: start 0 0
+hub: mid 1 0 [max_drones=3]
+end_hub: goal 2 0
+
+connection: start-mid [max_link_capacity=3]
+connection: mid-goal [max_link_capacity=3]

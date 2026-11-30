@@ -1,3 +1,5 @@
+"""Map file -> Network, with a line number on every error."""
+
 import logging
 from collections.abc import Iterator
 from enum import StrEnum
@@ -21,13 +23,18 @@ logger = logging.getLogger(__name__)
 
 
 class ParseError(Exception):
+    """A map file fault, reported as "line N: cause"."""
+
     def __init__(self, line_nbr: int | None, cause: str) -> None:
+        """Prefix cause with its line, or "end of file" if None."""
         # line_nbr is None for whole-file faults, which belong to no line
         where = "end of file" if line_nbr is None else f"line {line_nbr}"
         super().__init__(f"{where}: {cause}")
 
 
 class Keyword(StrEnum):
+    """The words a map line can start with, before the colon."""
+
     DRONE_COUNT = "nb_drones"
     START = "start_hub"
     HUB = "hub"
@@ -62,6 +69,10 @@ def _describe(exception: ValidationError) -> str:
 def _split_metadata(
     line_nbr: int, arg_string: str
 ) -> tuple[tuple[str, ...], tuple[str, ...] | None]:
+    """Split "a b c [k=v k=v]" into ("a", "b", "c") and ("k=v", "k=v").
+
+    The second part is None when there is no [ at all.
+    """
     # split by metadata delim, if it exists
     args_str_list: list[str] = arg_string.split("[")
 
@@ -88,6 +99,7 @@ def _split_metadata(
 def _tokenize_metadata(
     line_nbr: int, meta_strs: tuple[str, ...]
 ) -> dict[str, str]:
+    """Turn "key=value" strings into a dict; reject bad or repeated keys."""
     raw_metadata: dict[str, str] = {}
 
     for string in meta_strs:
@@ -107,6 +119,7 @@ def _tokenize_metadata(
 def _parse_zone_defs(
     line_nbr: int, defs: tuple[str, ...]
 ) -> tuple[str, Location]:
+    """Check "name x y" and return the name and its Location."""
     if len(defs) != 3:
         raise ParseError(line_nbr, "required format: name x y")
 
@@ -125,6 +138,7 @@ def _parse_zone_defs(
 def _parse_zone_metadata(
     line_nbr: int, raw_metadata: dict[str, str]
 ) -> ZoneAttribute:
+    """Validate metadata into a ZoneAttribute, or raise ParseError."""
     try:
         # pydantic does all the type coercion
         return ZoneAttribute.model_validate(raw_metadata)
@@ -147,6 +161,7 @@ class MapParser:
     """
 
     def __init__(self, path: Path) -> None:
+        """Remember the file; nothing is read until parse_file."""
         self._path: Path = path
         self._drones: frozenset[Drone] = frozenset()
         self._zones: dict[str, Zone] = {}
@@ -164,6 +179,10 @@ class MapParser:
         self._end = None
 
     def _cleaned_data(self) -> Iterator[tuple[int, str]]:
+        """Yield (line number, text) for each line, comments stripped.
+
+        Blank and comment-only lines are skipped.
+        """
         with open(self._path) as mapfile:
             file_data = mapfile.readlines()
             # 1-based: error messages name the line as a human counts it
@@ -178,6 +197,7 @@ class MapParser:
                 yield line_nbr, clean_data
 
     def _parse_drones(self, line_nbr: int, args_string: str) -> None:
+        """Handle "nb_drones: N": create drones D1 to DN."""
         if self._drones:
             raise ParseError(line_nbr, "nb_drones specified more than once")
 
@@ -195,6 +215,7 @@ class MapParser:
     def _parse_zone(
         self, line_nbr: int, keyword: Keyword, args_string: str
     ) -> None:
+        """Handle a start_hub, hub or end_hub line."""
         defs_str, meta_str = _split_metadata(line_nbr, args_string)
         name, coordinates = _parse_zone_defs(line_nbr, defs_str)
 
@@ -238,6 +259,7 @@ class MapParser:
             self._end = zone
 
     def _parse_connection(self, line_nbr: int, args_string: str) -> None:
+        """Handle "connection: a-b [...]" between two known zones."""
         defs_str, meta_str = _split_metadata(line_nbr, args_string)
 
         if len(defs_str) != 1:
@@ -283,6 +305,10 @@ class MapParser:
 
     # ~~~~~ Main parser and return wrapper ~~~~~
     def parse_file(self) -> Network:
+        """Read the whole map and return it as a Network.
+
+        Raises ParseError on the first fault found.
+        """
         self._reset()
         logger.debug("parsing file %s", self._path)
 
@@ -317,6 +343,7 @@ class MapParser:
         return self._build_network()
 
     def _build_network(self) -> Network:
+        """Check required lines are present, then assemble the Network."""
         if not self._drones:
             raise ParseError(None, "no nb_drones defined")
         if self._start is None:

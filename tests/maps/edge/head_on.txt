@@ -1,0 +1,25 @@
+# Edge: the shortcut trap. start-a-b-goal is the shortest lane (3).
+# The second lane can only come in through b, so the search walks the
+# a-b connection backwards (a twin arc): the two lanes swap halves and
+# become start-a-p1-p2-goal and start-q1-q2-b-goal (4 each), and nobody
+# uses a-b. 4 drones: one lane takes 3 + 3 = 6 turns, two take 4 + 1 = 5.
+nb_drones: 4
+
+start_hub: start 0 0
+hub: a 1 0
+hub: b 2 1
+hub: p1 2 0
+hub: p2 3 0
+hub: q1 0 1
+hub: q2 1 1
+end_hub: goal 4 0
+
+connection: start-a
+connection: a-b
+connection: b-goal
+connection: a-p1
+connection: p1-p2
+connection: p2-goal
+connection: start-q1
+connection: q1-q2
+connection: q2-b
