@@ -1,0 +1,48 @@
+@startuml
+' arrow = "imports"
+skinparam componentStyle rectangle
+top to bottom direction
+
+component "__main__" as main
+component logs
+component output
+component simulation
+component parser
+component occupancy
+component planning
+component graph
+component lane
+component cost
+package "model" {
+  component occupiable
+  component zone
+  component connection
+  component drones
+  component network
+}
+
+main --> logs
+main --> output
+main --> simulation
+main --> planning
+main --> parser
+output --> simulation
+output --> planning
+output --> model
+simulation --> planning
+simulation --> occupancy
+simulation --> lane
+simulation --> model
+planning --> graph
+planning --> lane
+planning --> cost
+planning --> model
+graph --> lane
+graph --> cost
+graph --> model
+lane --> cost
+lane --> model
+cost --> model
+parser --> model
+occupancy --> model
+@enduml

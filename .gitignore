@@ -51,3 +51,9 @@ CLAUDE.md
 
 # output file
 output_maze.txt
+
+# README diagram drafts, one folder per language (kept locally to compare);
+# the chosen sources + rendered SVGs live in docs/readme-diagrams/ itself
+docs/readme-diagrams/mermaid/
+docs/readme-diagrams/d2/
+docs/readme-diagrams/plantuml/

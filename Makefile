@@ -38,12 +38,19 @@ PUML_OUT  := $(PUML_SRC:.puml=.png)
 D2_OUT    := $(D2_SRC:.d2=.svg)
 TYP_OUT   := $(TYP_SRC:.typ=.pdf)
 
+# README diagrams: plantuml -> svg, written next to their source and
+# committed, so GitHub can show them in the README
+DIAG_DIR      := $(DOCS_DIR)readme-diagrams
+DIAG_PUML_SRC := $(wildcard $(DIAG_DIR)/*.puml)
+DIAG_PUML_OUT := $(DIAG_PUML_SRC:.puml=.svg)
+DIAG_PUML_DARK := $(DIAG_PUML_SRC:.puml=-dark.svg)
+
 .PHONY: install run debug \
         ruff flake8 mypy mypy-strict \
         lint lint-strict lint-all \
         test test-turnin test-all \
         require-tag stage dist tag publish \
-        docs docs-puml docs-d2 docs-typst \
+        docs docs-puml docs-d2 docs-typst docs-readme \
         clean fclean
 
 # install project dependencies
@@ -99,7 +106,7 @@ test-all: lint-all test
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 # compile every doc
-docs: docs-puml docs-d2 docs-typst
+docs: docs-puml docs-d2 docs-typst docs-readme
 
 # plantuml diagrams -> png
 docs-puml: $(PUML_OUT)
@@ -110,11 +117,25 @@ docs-d2: $(D2_OUT)
 # typst notes -> pdf
 docs-typst: $(TYP_OUT)
 
+# README diagrams -> svg (light + -dark variant, picked by the README per theme)
+docs-readme: $(DIAG_PUML_OUT) $(DIAG_PUML_DARK)
+
 %.png: %.puml
 	plantuml -tpng $<
 
 %.svg: %.d2
 	d2 $< $@
+
+# README diagrams are flattened through rsvg-convert (cairo): text becomes
+# glyph outlines and no CSS/fonts remain, so simple markdown renderers
+# (no CSS, no textLength) draw them the same as a browser does
+
+# dark-mode variant (must come before the generic %.svg rule)
+%-dark.svg: %.puml
+	plantuml -Smonochrome=reverse -tsvg -pipe < $< | rsvg-convert -f svg -b "#000000" > $@
+
+%.svg: %.puml
+	plantuml -tsvg -pipe < $< | rsvg-convert -f svg -b "#FFFFFF" > $@
 
 %.pdf: %.typ
 	typst compile $< $@
@@ -124,8 +145,9 @@ docs-typst: $(TYP_OUT)
 # turn-in
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # The turn-in tarball is a self-contained copy of the project (source + maps +
-# README), minus dev cruft, the subject PDF and the test suite (the subject
-# says tests are neither submitted nor graded).
+# README + the README's diagram SVGs), minus dev cruft, the subject PDF, the
+# notes, the diagram sources and the test suite (the subject says tests are
+# neither submitted nor graded).
 # Download it onto a school machine, extract it, and commit the tree into the
 # intranet git repo.
 
@@ -140,7 +162,9 @@ stage:
 	rsync -a --filter=':- .gitignore' \
 		--exclude='.git/' --exclude='.jj/' --exclude='.hypothesis/' \
 		--exclude='$(DIST_DIR)/' --exclude='$(TEST_DIR)/' --exclude='$(VENDOR_DIR)/'\
-		--exclude='$(DOCS_DIR)' --exclude='extras/'\
+		--exclude='extras/' \
+		--include='/$(DIAG_DIR)/' --include='/$(DIAG_DIR)/*.svg' \
+		--exclude='/$(DIAG_DIR)/*' --exclude='/$(DOCS_DIR)*' \
 		./ $(STAGE_DIR)/
 	cp .gitignore $(STAGE_DIR)/.gitignore
 

@@ -1,0 +1,27 @@
+@startuml
+start
+:step(turn);
+while (next flight that has left and not landed?) is (yes)
+  if (on a connection?) then (yes)
+    :move into next zone
+    (must land this turn);
+  else (no)
+    :link_use[link] += 1;
+    if (next zone restricted?) then (yes)
+      :move onto the connection;
+    else (no)
+      :move into next zone;
+    endif
+  endif
+endwhile (no)
+if (any link over max_link_capacity?) then (yes)
+  #pink:raise ValueError;
+  stop
+endif
+:occupancy.move_all(moves)
+departures first, then arrivals
+all or nothing (raises if over capacity);
+:drones that entered a zone: _pos += 1;
+:return moves (this turn's line);
+stop
+@enduml

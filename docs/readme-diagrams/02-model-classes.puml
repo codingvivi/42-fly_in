@@ -1,0 +1,73 @@
+@startuml
+hide empty members
+
+abstract class Occupiable {
+  name: str
+  {abstract} capacity: Capacity
+}
+
+class Zone <<pydantic dataclass, frozen>> {
+  name: str
+  coordinates: Location
+  attributes: ZoneAttribute
+  capacity = max_drones
+}
+
+class TerminalZone <<pydantic dataclass, frozen>> {
+  capacity = UNLIMITED
+}
+
+class Connection <<pydantic dataclass, frozen>> {
+  name: str
+  zones: frozenset[Zone]  (exactly 2)
+  max_link_capacity: Capacity
+  capacity = max_link_capacity
+  connected_to(zone): Zone
+}
+
+class ZoneAttribute <<BaseModel, frozen, extra=forbid>> {
+  type: ZoneType  (alias "zone")
+  color: str | None
+  max_drones: Capacity
+}
+
+enum ZoneType {
+  PRIORITY
+  NORMAL
+  RESTRICTED
+  BLOCKED
+  --
+  cost: int
+  is_passable: bool
+  is_preferred: bool
+}
+
+class Location <<pydantic dataclass, frozen>> {
+  x: int
+  y: int
+}
+
+class Drone <<pydantic dataclass, frozen>> {
+  id: int
+}
+
+class Network <<pydantic dataclass>> {
+  drones: frozenset[Drone]
+  start: Zone
+  end: Zone
+  zones: frozenset[Zone]
+  connections: frozenset[Connection]
+  adjacent  (cached_property)
+}
+
+Occupiable <|-- Zone
+Occupiable <|-- Connection
+Zone <|-- TerminalZone
+Zone *-- Location
+Zone *-- ZoneAttribute
+ZoneAttribute --> ZoneType
+Connection o-- "2" Zone
+Network o-- Zone
+Network o-- Connection
+Network o-- Drone
+@enduml

@@ -1,0 +1,66 @@
+@startuml
+' tests/maps/edge/head_on.txt, IN/OUT halves folded together
+' bold = carries flow, red = round 2 search path, dashed = twin
+left to right direction
+
+' frames listed last-first: graphviz stacks them bottom-up
+frame "result: two lanes, 4 turns each" {
+  rectangle start as s3
+  rectangle q1 as q1_3
+  rectangle q2 as q2_3
+  rectangle a as a3
+  rectangle b as b3
+  rectangle p1 as p1_3
+  rectangle p2 as p2_3
+  rectangle goal as g3
+  s3 -[bold]-> a3
+  a3 -[bold]-> p1_3
+  p1_3 -[bold]-> p2_3
+  p2_3 -[bold]-> g3
+  s3 -[bold]-> q1_3
+  q1_3 -[bold]-> q2_3
+  q2_3 -[bold]-> b3
+  b3 -[bold]-> g3
+  a3 -[#ccc]-> b3 : unused
+}
+
+frame "round 2: search uses the twin b -> a" {
+  rectangle start as s2
+  rectangle q1 as q1_2
+  rectangle q2 as q2_2
+  rectangle a as a2
+  rectangle b as b2
+  rectangle p1 as p1_2
+  rectangle p2 as p2_2
+  rectangle goal as g2
+  s2 -[bold]-> a2
+  b2 -[bold]-> g2
+  s2 -[#d33,bold]-> q1_2
+  q1_2 -[#d33,bold]-> q2_2
+  q2_2 -[#d33,bold]-> b2
+  b2 -[#d33,dashed]-> a2 : twin\ncost -1
+  a2 -[#d33,bold]-> p1_2
+  p1_2 -[#d33,bold]-> p2_2
+  p2_2 -[#d33,bold]-> g2
+}
+
+frame "round 1: one lane, 3 turns" {
+  rectangle start as s1
+  rectangle q1 as q1_1
+  rectangle q2 as q2_1
+  rectangle a as a1
+  rectangle b as b1
+  rectangle p1 as p1_1
+  rectangle p2 as p2_1
+  rectangle goal as g1
+  s1 -[bold]-> a1
+  a1 -[bold]-> b1
+  b1 -[bold]-> g1
+  s1 --> q1_1
+  q1_1 --> q2_1
+  q2_1 --> b1
+  a1 --> p1_1
+  p1_1 --> p2_1
+  p2_1 --> g1
+}
+@enduml

@@ -1,0 +1,22 @@
+@startuml
+left to right direction
+
+' frames are written bottom-first: with left to right direction, graphviz
+' stacks unconnected frames in reverse source order
+frame "planning graph" {
+  circle "a IN" as a_in
+  circle "a OUT" as a_out
+  circle "b IN" as b_in
+  circle "b OUT" as b_out
+  a_in --> a_out : cap 2\ncost 0
+  b_in --> b_out : cap 1\ncost 0
+  a_out --> b_in : cap 3\ncost (2, 0)
+  b_out --> a_in : cap 3\ncost (1, 0)
+}
+
+frame "map" {
+  rectangle "a\nmax_drones=2" as a
+  rectangle "b (restricted)\nmax_drones=1" as b
+  a -- b : max_link_capacity=3
+}
+@enduml

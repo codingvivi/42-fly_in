@@ -1,0 +1,47 @@
+@startuml
+' after round 2 on head_on.txt: h = round 1 h + round 2 dist
+' bold = carries flow (full), label = arc w' / its twin's w'
+left to right direction
+
+circle "start OUT\nh = 0" as s
+circle "a IN\nh = 2" as ai
+circle "a OUT\nh = 2" as ao
+circle "p1 IN\nh = 3" as p1i
+circle "p1 OUT\nh = 3" as p1o
+circle "p2 IN\nh = 4" as p2i
+circle "p2 OUT\nh = 4" as p2o
+circle "q1 IN\nh = 1" as q1i
+circle "q1 OUT\nh = 1" as q1o
+circle "q2 IN\nh = 2" as q2i
+circle "q2 OUT\nh = 2" as q2o
+circle "b IN\nh = 3" as bi
+circle "b OUT\nh = 4" as bo
+circle "goal IN\nh = 5" as g
+
+' lane start-a-p1-p2-goal (4 turns)
+s -[bold]-> ai : w 1 → w' -1\ntwin w' 1
+ai -[bold]-> ao : w' 0 / twin 0
+ao -[bold]-> p1i : w' 0 / twin 0
+p1i -[bold]-> p1o : w' 0 / twin 0
+p1o -[bold]-> p2i : w' 0 / twin 0
+p2i -[bold]-> p2o : w' 0 / twin 0
+p2o -[bold]-> g : w' 0 / twin 0
+
+' lane start-q1-q2-b-goal (4 turns)
+s -[bold]-> q1i : w' 0 / twin 0
+q1i -[bold]-> q1o : w' 0 / twin 0
+q1o -[bold]-> q2i : w' 0 / twin 0
+q2i -[bold]-> q2o : w' 0 / twin 0
+q2o -[bold]-> bi : w' 0 / twin 0
+bi -[bold]-> bo : w 0 → w' -1\ntwin w' 1
+bo -[bold]-> g : w' 0 / twin 0
+
+' the shortcut: flow undone, room again
+ao -[#aaa]-> bi : unused\nw 1 → w' 0
+
+legend bottom
+  w'(u, v) = w(u, v) + h[u] - h[v]
+  w' < 0 only on full arcs (never searched); their twins are > 0
+  round 3: both arcs out of start OUT are full → saturated, 2 lanes
+endlegend
+@enduml

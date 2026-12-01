@@ -1,0 +1,30 @@
+@startuml
+start
+:Graph(network)
+split zones, 2 arcs per connection, twins
+h = 0 everywhere;
+repeat
+  :search(): Dijkstra on reduced costs,
+  only arcs with residual > 0;
+  if (path to sink?) then (no: saturated)
+    break
+  endif
+  :arc.push() along the path
+  (flow +1, twin -1);
+  :update_potentials(dist)
+  h[v] += dist[v];
+  :decompose(): flow -> lanes;
+  :Plan.from_lanes(): hand out drones,
+  predict turns;
+  if (fewer turns than best?) then (yes)
+    :best = this plan;
+  endif
+repeat while (lanes < nb_drones?) is (yes) not (no)
+if (best found?) then (yes)
+  :return best;
+else (no)
+  :raise ValueError
+  "no route";
+endif
+stop
+@enduml

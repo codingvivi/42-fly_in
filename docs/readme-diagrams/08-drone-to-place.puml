@@ -1,0 +1,34 @@
+@startuml
+left to right direction
+
+package "Occupancy: drone → place (what the code does)" {
+  map "_at: dict[Drone, Occupiable]" as at {
+    D1 => roof1
+    D2 => roof1
+    D3 => start-slow_path1
+  }
+  map "_counts: dict[Occupiable, int]" as counts {
+    roof1 => 2
+    start-slow_path1 => 1
+  }
+  object "Zone / Connection" as places {
+    frozen, hashable
+    never change
+  }
+  at --> places : values point at
+}
+
+package "alternative: place → drones" {
+  object roof1 {
+    drones = {D1, D2}
+  }
+  object roof2 {
+    drones = {D2}
+  }
+  note bottom of roof2
+    same drone twice?
+    zone changes every turn,
+    so it can't be frozen or hashed
+  end note
+}
+@enduml

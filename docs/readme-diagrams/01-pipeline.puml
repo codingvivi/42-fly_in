@@ -1,0 +1,29 @@
+@startuml
+left to right direction
+skinparam defaultTextAlignment center
+
+file "map file" as map
+rectangle "MapParser.parse_file()" as parser
+rectangle "Network" as network
+rectangle "Graph" as graph
+rectangle "Planner.run()" as planner
+rectangle "Plan" as plan
+rectangle "Simulation.run()" as sim
+rectangle "list[Turn]" as log
+file "stdout\nD1-roof1 D2-corridorA ..." as out
+file "stderr (-v)\nstats" as stats
+file "stderr\none line, exit 1" as err
+
+map --> parser
+parser --> network
+network --> graph : builds
+graph --> planner : SSP rounds
+planner --> plan
+network --> sim
+plan --> sim
+sim --> log
+log --> out : format_turn
+log --> stats : stats()
+parser ..> err : ParseError
+planner ..> err : ValueError\n(no route)
+@enduml

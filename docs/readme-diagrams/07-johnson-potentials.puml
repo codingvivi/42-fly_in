@@ -1,0 +1,22 @@
+@startuml
+' after round 1 on head_on.txt: h = distance from source (turns only)
+left to right direction
+
+circle "start OUT\nh = 0" as s
+circle "a IN\nh = 1" as ai
+circle "a OUT\nh = 1" as ao
+circle "b IN\nh = 2" as bi
+circle "b OUT\nh = 2" as bo
+circle "goal IN\nh = 3" as g
+
+s -[bold]-> ai : w 1 → w' 0
+ai -[bold]-> ao : w 0 → w' 0
+ao -[bold]-> bi : w 1 → w' 0
+bi -[bold]-> bo : w 0 → w' 0
+bo -[bold]-> g : w 1 → w' 0
+bi -[#d33,dashed]-> ao : twin\nw -1 → w' = -1 + 2 - 1 = 0
+
+legend bottom
+  w'(u, v) = w(u, v) + h[u] - h[v]
+endlegend
+@enduml

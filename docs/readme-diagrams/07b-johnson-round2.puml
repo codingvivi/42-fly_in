@@ -1,0 +1,46 @@
+@startuml
+' round 2 on head_on.txt: h from round 1, dist = this search's reduced distance
+' red = search path, dashed = twin, grey = full (residual 0, not searched)
+left to right direction
+
+circle "start OUT\nh 0 · dist 0" as s
+circle "q1 IN\nh 1 · dist 0" as q1i
+circle "q1 OUT\nh 1 · dist 0" as q1o
+circle "q2 IN\nh 2 · dist 0" as q2i
+circle "q2 OUT\nh 2 · dist 0" as q2o
+circle "b IN\nh 2 · dist 1" as bi
+circle "b OUT\nh 2 · dist 2" as bo
+circle "a IN\nh 1 · dist 1" as ai
+circle "a OUT\nh 1 · dist 1" as ao
+circle "p1 IN\nh 2 · dist 1" as p1i
+circle "p1 OUT\nh 2 · dist 1" as p1o
+circle "p2 IN\nh 3 · dist 1" as p2i
+circle "p2 OUT\nh 3 · dist 1" as p2o
+circle "goal IN\nh 3 · dist 2" as g
+
+' the search path
+s -[#d33,bold]-> q1i : w 1 → w' 0
+q1i -[#d33,bold]-> q1o : w 0 → w' 0
+q1o -[#d33,bold]-> q2i : w 1 → w' 0
+q2i -[#d33,bold]-> q2o : w 0 → w' 0
+q2o -[#d33,bold]-> bi : w 1 → w' 1
+bi -[#d33,dashed]-> ao : twin\nw -1 → w' 0
+ao -[#d33,bold]-> p1i : w 1 → w' 0
+p1i -[#d33,bold]-> p1o : w 0 → w' 0
+p1o -[#d33,bold]-> p2i : w 1 → w' 0
+p2i -[#d33,bold]-> p2o : w 0 → w' 0
+p2o -[#d33,bold]-> g : w 1 → w' 1
+
+' round 1's lane: full, only its twins can be searched
+s -[#aaa]-> ai : full
+ai -[#aaa]-> ao : full
+ao -[#aaa]-> bi : full
+bi -[#aaa]-> bo : full
+bo -[#aaa]-> g : full
+
+legend bottom
+  w'(u, v) = w(u, v) + h[u] - h[v]
+  path: reduced cost 2 = real cost 5 + h[start] - h[goal] = 5 + 0 - 3
+  afterwards h[v] += dist[v]
+endlegend
+@enduml
