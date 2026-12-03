@@ -471,129 +471,86 @@ the "path" chosen by the path search is very long,
 backtracks across an already in use arc
 and doesn't even get used by drones in the end,
 instead transforming the old lane
-and yielding a new one.
-What is going on
+and creating a new one.
+What's going on?
 
 ##### Augmenting paths, graph theory's diffs
 
-The path a round finds isn't where a drone flies,
-it's an **augmenting path**.
-Augmenting path work the same as diffs in git:
-+1 means an addition to an arc's flow (or a line's code),
--1 a subtraction.
-
-##### The diff on the example map
-
-Take the lanes before round 2 and after it
-(IN and OUT halves folded into one node):
-
-- **before:** `start-a-b-goal`, cost 3
-- **after:** `start-a-p1-p2-goal` and `start-q1-q2-b-goal`, cost 4 + 4 = 8
-
-Subtract before from after, arc by arc:
-
-| arc | before | after | after - before |
-|---|---|---|---|
-| `start -> a` | 1 | 1 | 0, cancels |
-| `a -> b` | 1 | 0 | **-1**, the twin `b -> a` |
-| `b -> goal` | 1 | 1 | 0, cancels |
-| `a -> p1` | 0 | 1 | **+1** |
-| `p1 -> p2` | 0 | 1 | **+1** |
-| `p2 -> goal` | 0 | 1 | **+1** |
-| `start -> q1` | 0 | 1 | **+1** |
-| `q1 -> q2` | 0 | 1 | **+1** |
-| `q2 -> b` | 0 | 1 | **+1** |
-
-Every node in what's left has one arc in and one arc out,
-except `start` (one extra out) and `goal` (one extra in).
-So the leftover arcs chain into a single path:
-
-```text
-start -> q1 -> q2 -> b -> a -> p1 -> p2 -> goal
-```
-
-That's exactly round 2's search path, twin included.
-Its price is `1 + 1 + 1 - 1 + 1 + 1 + 1 = 5`,
-which is `8 - 3`, the change in total cost.
-
-##### The residual graph lists every diff
-
-Each arc allows two single changes,
-each only under one condition:
+The graph after step 1 a residual graph.
+It lists every change in flow thats possible,
+of which there are two per arc:
 
 | change | allowed when | residual graph arc |
 |---|---|---|
 | +1 | flow < capacity (room left) | forward arc, cost `+w` |
 | -1 | flow > 0 (a drone to take back) | twin, cost `-w` |
 
-So the residual graph is the list of every single-arc change
-currently allowed.
-A saturated arc can't take +1 (its forward arc is gone)
-but can still take -1 (its twin is there):
+The path found by Dijkstra on such a graph isn't where a drone flies,
+it's an **augmenting path**.
+Augmenting path work the same as diffs in git.
++1 means an addition to an arc's flow (or a line's code),
+-1 a subtraction,
+the augmenting path itself is akin to the whole list of changes,
+the whole diff.
+Add the augmenting path to a graph to get the changed one,
+subtract the path from the change one to get the original one.
+
+A saturated arc can't take +1
+but can still take -1 (its twin is there),
 after round 1, `a -> b` is full,
-so no diff can add a drone to it,
+so no augmentation can add a drone to it,
 but round 2's diff takes its drone back.
 
-A diff that adds a lane has to keep every node balanced,
+A augmentation that adds a lane has to keep every node balanced,
 except one extra unit out of `start` and into `goal`,
 so its changes always chain into a `start -> goal` path
 through the residual graph.
 
-##### Why the search finds the best diff
-
-1. Every diff that adds a lane is a `start -> goal` path
-   in the residual graph,
-   and every such path is a diff.
-1. A path's price is how much more its result costs:
-   `cost(path) = cost(after) - cost(before)`.
-1. `cost(before)` is the same for every path,
-   so the cheapest path leads to the cheapest result.
-
-So Dijkstra isn't looking for a drone's route:
-it picks the lowest-priced diff,
-and applying it gives the cheapest set with one more lane.
-On the example map there's only one diff to pick,
-but on bigger maps the same rule chooses between many.
+Applying a shortest path search like Dijkstra to an resdual graph this thus finds not an actual route
+but the lowest cost changes that add another lane of throughput to it,
+if such a change is possible possible.
+This change is applied to the residual graph,
+yielding a new iteration of it,
+now with an extra lane of flow.
 
 #### Negative costs and Johnson potentials
 
 Twins have negative costs,
 which is exactly what Dijkstra can't handle.
-The fix is **Johnson potentials**:
-give every node a number `h[node]`
+The fix is **Johnson potentials**.
+They give every node a number `h[node]`
 and let the search use the **reduced cost**
 
-```text
+```math
 w'(u, v) = w(u, v) + h[u] - h[v]
 ```
 
 instead of the real cost `w(u, v)`
-([`Planner.reduced_cost`](src/fly_in/planning.py)).
+([`Planner.reduced_cost`](src/fly_in/planning.py)),
+where:
 
-Along any path from `x` to `y`,
-every `h` in the middle is added once and subtracted once,
-so the path's reduced cost is its real cost plus `h[x] - h[y]`.
-That's the same shift for *every* path from `x` to `y`,
-so the cheapest path stays the cheapest path.
-Only the numbers on individual arcs change,
-and the right potentials make all of them `>= 0`.
+- $w(u, v)$ is the real cost of the arc $u \\to v$ (`arc.cost`)
+- $w'(u, v)$ is its reduced cost, the one the search uses
+- $h[u]$ is node $u$'s potential
 
-The right potentials turn out to be the distances from the last search:
+Add up $w'$ along a path $x \to a \to b \to y$:
 
-- **Start:** `h = 0` everywhere.
-  Before any flow, every twin has residual 0 (so it's invisible to the search)
-  and every real arc costs `>= 0`,
-  so the first search needs no correction at all.
-- **After each search:** `h[v] += dist[v]`
-  ([`Planner.update_potentials`](src/fly_in/planning.py)),
-  where `dist` is the reduced distance the search found to each node.
-  Dijkstra guarantees `dist[v] <= dist[u] + w'(u, v)` for every arc,
-  which after the update means every reduced cost is still `>= 0`.
-  For arcs *on* the shortest path, it's exactly 0,
-  so their twins, which only just got room,
-  also have reduced cost 0, not negative.
+```math
+\\begin{aligned}
+& w'(x,a) + w'(a,b) + w'(b,y) \\
+= {} & w(x,a) + h[x] - \\cancel{h[a]} \\
+& + w(a,b) + \\cancel{h[a]} - \\cancel{h[b]} \\
+& + w(b,y) + \\cancel{h[b]} - h[y] \\
+= {} & w(x,a) + w(a,b) + w(b,y) + h[x] - h[y]
+\\end{aligned}
+```
 
-For example, after round 1 on the trap map,
+- every inner $h$ shows up once with $+$ and once with $-$, so they cancel
+- only $h[x] - h[y]$ is left over
+- every path from $x$ to $y$ is shifted by that same amount,
+  so the cheapest path with $w'$ is the cheapest path with $w$
+
+For example, after round 1 on our example map,
 `h[a_out] = 1` and `h[b_in] = 2`.
 The twin `b_in -> a_out` costs -1,
 so its reduced cost is `-1 + 2 - 1 = 0`.

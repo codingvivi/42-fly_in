@@ -10,13 +10,17 @@ where:
   - *weights* are the numbers on the edges, ```python arc.cost```
   - $h()$ is the potential to a node
   - *potential* is the cheapest path to a node from the source
-  - $x$ is the starting node
-  - $y$ is the end node
+  - $u, v$ are nodes connected by an arc
 
-== Why the shortest path stays the same
+== Why does this work?
 
 Due to additions being undone along a path
 every path says the same in overall cost.
+
+For:
+
+  - $x$ being the starting node
+  - $y$ being the end node
 
 Add up $w'$ along a path $x -> a -> b -> y$:
 
