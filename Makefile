@@ -145,9 +145,10 @@ docs-readme: $(DIAG_PUML_OUT) $(DIAG_PUML_DARK)
 # turn-in
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # The turn-in tarball is a self-contained copy of the project (source + maps +
-# README + the README's diagram SVGs), minus dev cruft, the subject PDF, the
-# notes, the diagram sources and the test suite (the subject says tests are
-# neither submitted nor graded).
+# README and its companion docs + docs/, notes and diagrams included), minus
+# dev cruft, the subject PDF, the alternate d2/mermaid/plantuml versions of the
+# README diagrams and the test suite (the subject says tests are neither
+# submitted nor graded).
 # Download it onto a school machine, extract it, and commit the tree into the
 # intranet git repo.
 
@@ -163,8 +164,8 @@ stage:
 		--exclude='.git/' --exclude='.jj/' --exclude='.hypothesis/' \
 		--exclude='$(DIST_DIR)/' --exclude='$(TEST_DIR)/' --exclude='$(VENDOR_DIR)/'\
 		--exclude='extras/' \
-		--include='/$(DIAG_DIR)/' --include='/$(DIAG_DIR)/*.svg' \
-		--exclude='/$(DIAG_DIR)/*' --exclude='/$(DOCS_DIR)*' \
+		--exclude='/$(DIAG_DIR)/d2/' --exclude='/$(DIAG_DIR)/mermaid/' \
+		--exclude='/$(DIAG_DIR)/plantuml/' --exclude='/$(DOCS_DIR)42/' \
 		./ $(STAGE_DIR)/
 	cp .gitignore $(STAGE_DIR)/.gitignore
 
