@@ -120,7 +120,7 @@ Anything else is a bug and is left to crash loudly.
   are module-level functions,
   since they don't touch the parser's state.
 - Metadata values are validated by pydantic
-  (see [Pydantic at the boundary](../README.md#pydantic-at-the-boundary)),
+  (see [Pydantic at the boundary](design-decisions.md#pydantic-at-the-boundary)),
   and pydantic's errors are reworded into
   `ParseError("line N: cause")`.
 - Once every line is read,
