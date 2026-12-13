@@ -6,7 +6,7 @@ This document explains the main choices behind the classes,
 for readers who haven't used these tools much.
 
 ## A few terms...
-...in case the rank02 python module knowledge is rusty:
+...in case your knowledge from the rank 02 Python modules is rusty:
 
 - A **class** describes a kind of object;
   an **instance** is one object of that kind.
@@ -31,10 +31,10 @@ for readers who haven't used these tools much.
 ## Pydantic
 
 [Pydantic](https://docs.pydantic.dev) was chosen
-because it reduces the need to hand write a lot of the type checks
-and subsequent error raising on parsed text
-It checks data against the type hints of a class
-when an object is created automatically.
+because it reduces the need to hand-write a lot of the type checks
+and subsequent error raising on parsed text.
+It automatically checks data against a class's type hints
+whenever an object is created.
 
 ### Implementation details
 
@@ -51,13 +51,13 @@ when an object is created automatically.
 
 ## Frozen model classes
 
-It generally is good pratice to make variables that don't need to be mutated immutable.
+It's good practice to make anything that never needs to change immutable.
 Thus `Location`, `ZoneAttribute`, `Zone`, `Connection` and `Drone` are all frozen.
 
 The map, that is the layout of the zones and their connections,
 as well as the data belonging to them read out of the map file,
 does not change while drones are in flight.
-Thus, instead of just trying to not mutate them after reading
+Thus, instead of just trying to not mutate them after reading,
 they are impossible to mutate outright,
 ruling out a whole class of bugs.
 
@@ -95,7 +95,7 @@ This has a couple of advantages:
   If a zone held its drones,
   it would change every turn,
   and couldn't be hashable,
-  which everything above relies on.
+  which dict keys and set members rely on.
 - **The map and the state are separate things.**
   The `Network` is what the file says and never changes;
   `Occupancy` is what's happening on this turn.
@@ -146,12 +146,11 @@ it just doesn't report it.
 
 `ZoneType` doesn't only list the four types,
 it also stores information about `cost`, `is_passable` and `is_preferred`.
-The rule "restricted costs 2" lives in exactly one place,
-the immutable enum read straight from the map file.
- Every other module checks the type of that enum
+The rule "restricted costs 2" lives in exactly one place, `ZoneType`.
+Every other module asks the enum (`zone_type.cost`)
 instead of comparing strings.
 
-# Other enums
+### Other enums
 
 - `Keyword` is a `StrEnum`,
   so the raw string from the file can be matched against it directly.
@@ -201,41 +200,7 @@ The meaning of 3
 `Arc` is the one class in the planning graph that changes:
 its `flow` goes up and down every round.
 It's a dataclass with `eq=False`,
-so two arcs are equal only if they're the same object:
+which means two arcs are equal only if they're the same object,
+even if they have  identical fields
 
-- two different arcs can have identical fields
-  (both zero flow, same cost),
-  and must still be different dict keys
-  (`decompose` keeps a working copy of every arc's flow in a dict);
-- comparing fields would compare `twin`,
-  whose `twin` is the original arc,
-  and recurse forever.
 
-For the same reason, `twin` is left out of `repr`.
-
-## Each class does one thing
-
-- `MapParser` turns text into a `Network`, and nothing else.
-- `Graph` knows the planning graph, not the algorithm that runs on it.
-- `Planner` runs the algorithm; `Plan` is what it produces.
-- `Simulation` replays a `Plan`, without knowing how it was made.
-- `Occupancy` tracks positions and enforces capacity.
-- `output.py` formats; nothing else prints.
-
-Each can be tested on its own,
-and each can be changed without touching the others:
-a different planner only needs to produce a `Plan`.
-
-## Typing
-
-Every function and variable is typed,
-and the project passes `mypy --strict`.
-A few places where types shaped the code:
-
-- `Arc.twin` is `Arc | None`,
-  because an arc exists for a moment before its twin is created.
-  `Arc.push` asserts it's set before using it.
-- `Turn = dict[Drone, Occupiable]` is a **type alias**,
-  a name for a type used in several places.
-- `UNLIMITED` is typed as `Capacity`,
-  so it can stand in for any real capacity.

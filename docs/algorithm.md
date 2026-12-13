@@ -2,23 +2,22 @@
 
 ## The problem
 
-Every drone has to find way across a web of interconnected zones
+Every drone has to find its way across a web of interconnected zones
 and do so as quickly as possible.
 However, most zones and connections have a limited throughput,
 usually 1 drone per location.
 Finding the shortest path across this map is not enough.
 If all drones take the single shortest route,
 they queue behind each other.
-The time they spend waiting
-for the shortest path to be freed up
-could possibly be slower than using a different route with more throughput
-or even multipe routes that spread the drone load across each other
+Waiting for the shortest path to free up
+can take longer than using a different route with more throughput,
+or several routes that share the load.
 
 So the real question is:
 **which set of routes, and how many drones on each,
 gets the last drone home soonest?**
 
-Luckily, there there exists a whole branch of study of interconnected nodes,
+Luckily, there exists a whole field that studies networks like this:
 **graph theory**.
 In graph theory, a problem of routing resources through a graph is called
 a **flow problem**,
@@ -111,7 +110,7 @@ we can finally implement a solution for a min-cost flow.
 
 ## Successive shortest paths
 
-The **Successive shortest paths** (SSP) algorithm is one such a solution,
+The **Successive shortest paths** (SSP) algorithm is one such solution,
 and it is the one chosen for this project.
 It works as follows:
 
@@ -134,7 +133,7 @@ In more detail:
 
 ![The successive shortest paths loop](readme-diagrams/05-ssp-loop-dark.svg)
 
-The next sections will break this event loop down.
+The next sections will break this loop down.
 
 ### Dijkstra's algorithm
 
@@ -151,7 +150,7 @@ but only correct if no arc has a negative cost.
 It assumes that once a node is the cheapest in the queue,
 nothing found later can reach it more cheaply,
 and a negative arc would break that.
-We'll come back to that later
+We'll come back to that later.
 
 #### Implementation detail notes
 
@@ -225,13 +224,13 @@ The search never had to know about "routes":
 it found one path in the residual graph,
 and the arithmetic on the arcs did the rerouting.
 The two lanes only appear when the flow is read back
-(see [From flow to lanes](#decomposition-from-flow-to-lanes)).
+(see [From flow to lanes](#decomposition---from-flow-to-lanes)).
 
 ### Why the cheapest path on the residual gives the best lanes
 
 The first run of Dijkstra is easy to understand.
-It just finds the lowest cost (/shortest) path from start to finish.
-The second run however is less straight forward.
+It just finds the lowest-cost (shortest) path from start to finish.
+The second run however is less straightforward.
 As visible in the example map,
 the "path" chosen by the path search is very long,
 backtracks across an already in use arc
@@ -242,8 +241,8 @@ What's going on?
 
 #### Augmenting paths, graph theory's diffs
 
-The graph after step 1 a residual graph.
-It lists every change in flow thats possible,
+The graph after round 1 is a residual graph.
+It lists every change in flow that's possible,
 of which there are two per arc:
 
 | change | allowed when | residual graph arc |
@@ -253,28 +252,28 @@ of which there are two per arc:
 
 The path found by Dijkstra on such a graph isn't where a drone flies,
 it's an **augmenting path**.
-Augmenting path work the same as diffs in git.
-+1 means an addition to an arc's flow (or a line's code),
+Augmenting paths work the same as diffs in git.
++1 means an addition to an arc's flow (or lines of code),
 -1 a subtraction,
 the augmenting path itself is akin to the whole list of changes,
 the whole diff.
 Add the augmenting path to a graph to get the changed one,
-subtract the path from the change one to get the original one.
+subtract the path from the changed one to get the original one.
 
-A saturated arc can't take +1
-but can still take -1 (its twin is there),
-after round 1, `a -> b` is full,
+A saturated arc can't take +1,
+but it can still take -1, because its twin is there.
+After round 1, `a -> b` is full,
 so no augmentation can add a drone to it,
 but round 2's diff takes its drone back.
 
-A augmentation that adds a lane has to keep every node balanced,
+An augmentation that adds a lane has to keep every node balanced,
 except one extra unit out of `start` and into `goal`,
 so its changes always chain into a `start -> goal` path
 through the residual graph.
 
-Applying a shortest path search like Dijkstra to an resdual graph this thus finds not an actual route
+Applying a shortest path search like Dijkstra to a residual graph thus finds not an actual route
 but the lowest cost changes that add another lane of throughput to it,
-if such a change is possible possible.
+if such a change is possible.
 This change is applied to the residual graph,
 yielding a new iteration of it,
 now with an extra lane of flow.
@@ -296,13 +295,12 @@ instead of the real cost `w(u, v)`
 ([`Planner.reduced_cost`](../src/fly_in/planning.py)),
 where:
 
-- $w(u, v)$ is the real cost of the arc $u \\to v$ (`arc.cost`)
+- $w(u, v)$ is the real cost of the arc $u \to v$ (`arc.cost`)
 - $w'(u, v)$ is its reduced cost, the one the search uses
 - $h[u]$ is node $u$'s potential
 
-This will never yield a negative number,
-0 at the lowest.
-It will also have cheapest paths remain the cheapest.
+A reduced cost is never negative (0 at the lowest),
+and the cheapest path stays the cheapest.
 For a more detailed explanation, see [the Johnson potentials notes](notes/johnson-potetials.typ).
 
 <!--
@@ -327,7 +325,7 @@ running Bellman-Ford (which handles negative costs, in *O(VE)*) every round.
 
 ### Decomposition - from flow to lanes
 
-After a round, only numbered arcs exist.
+After a round, all that's left is a flow number on each arc.
 [`Graph.decompose`](../src/fly_in/graph.py) creates routes from them.
 Starting at the source,
 it follows any arc that still has flow left on a working copy,

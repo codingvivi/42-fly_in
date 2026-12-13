@@ -30,6 +30,8 @@
 ├── docs/
 │   ├── algorithm.md        how the planning works, with worked examples
 │   ├── code-walkthrough.md this tour of the code
+│   ├── design-decisions.md why the classes look the way they do
+│   ├── cheatsheet.md       Python cheatsheet
 │   ├── readme-diagrams/    the docs' diagrams: plantuml sources + rendered SVGs
 │   └── notes/              working notes
 └── extras/fly_in_viz/      Tk replay window, a personal tool (not turned in)
@@ -95,9 +97,9 @@ Anything else is a bug and is left to crash loudly.
 - `_cleaned_data` opens in a `with` block
   and yields `(line number, text)` pairs,
   with comments and blank lines removed.
-- Each line is split into first word and rest,
-  if first word matches an entry from the [`Keyword`](../src/fly_in/parser.py) enum,
-  the appropriate parsing operation is run
+- Each line is split into its first word and the rest.
+  If the first word matches an entry of the [`Keyword`](../src/fly_in/parser.py) enum,
+  the matching parse method runs.
 - Rules that span several lines
   (unique names, connections only between known zones,
   no duplicate connection in either direction,
@@ -112,7 +114,7 @@ Anything else is a bug and is left to crash loudly.
   are module-level functions,
   since they don't touch the parser's state.
 - Metadata values are validated by pydantic
-  (see [Pydantic at the boundary](design-decisions.md#pydantic-at-the-boundary)),
+  (see [Pydantic](design-decisions.md#pydantic)),
   and pydantic's errors are reworded into
   `ParseError("line N: cause")`.
 - Once every line is read,
@@ -135,7 +137,7 @@ Anything else is a bug and is left to crash loudly.
 
 - [`Occupiable`](../src/fly_in/model/occupiable.py):
   an abstract base class for anything a drone can be in,
-  which is a name and a `capacity`.
+  which has a name and a `capacity`.
 - [`Zone`](../src/fly_in/model/zone.py):
   a name, a [`Location`](../src/fly_in/model/zone.py) (x, y)
   and a [`ZoneAttribute`](../src/fly_in/model/zone.py)
@@ -160,7 +162,7 @@ Anything else is a bug and is left to crash loudly.
 ## Planning
 
 [`graph.py`](../src/fly_in/graph.py) and [`planning.py`](../src/fly_in/planning.py)
-implement the algorithm described in [ALGORITHM.md](algorithm.md):
+implement the algorithm described in [algorithm.md](algorithm.md):
 
 - `Graph` builds the planning graph from a `Network`,
   and can list arcs (`arcs_from`, `arcs`),

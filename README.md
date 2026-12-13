@@ -208,11 +208,11 @@ The program's visual feedback is colored terminal output.
   map to 256-color ANSI codes in [`output.py`](src/fly_in/output.py),
   and unknown ones are printed uncolored instead of failing.
   `rainbow` gets one color per letter.
-- Drones on a connection toward a restricted zone is dimmed.
-- Color is used only when it's a terminal,
+- Drones on a connection toward a restricted zone are dimmed.
+- Color is only used when stdout is a terminal,
   not when stdout is piped or redirected
   (`sys.stdout.isatty()`).
-- Stats are printed passing`-v`.
+- Stats are printed when passing `-v`.
 - Planning trace is shown with `-vv`.
 
 ![screenshot: colored output of a hard map](docs/20261212_23h41m09s_grim.png)
@@ -227,7 +227,7 @@ is in [docs/algorithm.md](docs/algorithm.md).
 **TL;DR:**
 
 Every zone on the map is split into an IN and an OUT half,
-which are joined by an arc that carries a zone's capacity.
+which are joined by an arc that carries the zone's capacity.
 Every connection becomes arcs costing `(turns, priority)`.
 
 Everything is preplanned before flight as min-cost flow,
@@ -244,7 +244,7 @@ A module-by-module tour of the code is in [docs/code-walkthrough.md](docs/code-w
 
 ## Design decisions
 
-Why the classes look the way they do (Pydantic at the boundary, frozen models, `Occupiable`, typed results, ...) is explained in [docs/design-decisions.md](docs/design-decisions.md).
+Why the classes look the way they do (Pydantic, frozen models, `Occupiable`, enums, ...) is explained in [docs/design-decisions.md](docs/design-decisions.md).
 
 ## Benchmarks
 
@@ -304,17 +304,17 @@ and debugging:
 ### AI Usage
 Claude Opus 5.5 was used for:
 - Helping me understand SSP for MCF
-  since non of the peers I talked to seemed to have heard of it
+  since none of the peers I talked to seemed to have heard of it
 - Writing some of the tests towards the end of the project
 - Writing docstrings
-- Writing a first draft of the readme
+- Writing a first draft of the README
 - Converting my references into markdown
   and filling out some missing information
 - Proofreading some of my README text
-- generating some of the diagram code.
-  I learned plantuml as part of this project,
-  and trialed it against mermaid.js and d2,
-  both of which I had worked with beforehand;
-  for use in future projects.
-  At some point I had enough of writing diagramming languages,
-  at  least for fly in.
+- Generating some of the diagram code.
+  I learned PlantUML during this project,
+  comparing it with Mermaid.js and D2
+  (both of which I had used before)
+  to choose a tool for future projects.
+  After a while I had enough of writing diagramming languages,
+  at least for Fly-in.
