@@ -3,6 +3,7 @@
 import logging
 import sys
 from enum import IntEnum
+from typing import Self
 
 
 # logging doesn't unwrap enums
@@ -17,7 +18,7 @@ class Verbosity(IntEnum):
     DEBUG = logging.DEBUG
 
     @classmethod
-    def from_count(cls, count: int) -> "Verbosity":
+    def from_count(cls, count: int) -> Self:
         """Clamp to loudest log level"""
         levels = (cls.QUIET, cls.VERBOSE, cls.DEBUG)
         return levels[min(count, len(levels) - 1)]

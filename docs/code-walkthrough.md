@@ -7,7 +7,7 @@
 ├── Makefile
 ├── pyproject.toml          project metadata, dependencies, tool config
 ├── uv.lock                 exact dependency versions
-├── data/maps/              the subject's maps: easy/ medium/ hard/ challenger/
+├── data/maps/              the subject's maps
 ├── src/fly_in/
 │   ├── __main__.py         command line entry point
 │   ├── parser.py           map file -> Network
@@ -16,7 +16,7 @@
 │   │   ├── zone.py         Zone, TerminalZone, ZoneType, ZoneAttribute, Location
 │   │   ├── connection.py   Connection
 │   │   ├── drones.py       Drone
-│   │   └── network.py      Network: the whole map
+│   │   └── network.py      Network, the map from the map file
 │   ├── cost.py             Cost: (turns, priority)
 │   ├── lane.py             Lane: one route
 │   ├── graph.py            the planning graph: Node, Arc, Graph
@@ -49,16 +49,8 @@ rather than whatever happens to be in the current directory.
 
 ![Which module imports which](readme-diagrams/06-module-layering-dark.svg)
 
-Modules only import "downward":
-`model` imports nothing else from the project,
-`cost` only imports `model`,
-`lane` imports `cost`,
-`graph` imports those,
-`planning` imports `graph`,
-and so on up to `__main__`.
-`cost.py` is its own module for exactly this reason:
-`graph`, `lane` and `planning` all need `Cost`,
-and putting it in any one of them would make the others import each other.
+Modules only import "downward",
+avoiding circular dependencies.
 
 ## The pipeline
 
@@ -100,12 +92,12 @@ Anything else is a bug and is left to crash loudly.
 
 [`MapParser`](../src/fly_in/parser.py) reads the file line by line.
 
-- `_cleaned_data` opens the file with a `with` block
-  (so it's always closed)
+- `_cleaned_data` opens in a `with` block
   and yields `(line number, text)` pairs,
   with comments and blank lines removed.
-- Each line is dispatched on its keyword with `match`,
-  using the [`Keyword`](../src/fly_in/parser.py) enum.
+- Each line is split into first word and rest,
+  if first word matches an entry from the [`Keyword`](../src/fly_in/parser.py) enum,
+  the appropriate parsing operation is run
 - Rules that span several lines
   (unique names, connections only between known zones,
   no duplicate connection in either direction,

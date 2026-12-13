@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from functools import cached_property
+from typing import Self
 
 from pydantic import model_validator
 from pydantic.dataclasses import dataclass
@@ -42,7 +43,7 @@ class Network:
         return dict(adj)
 
     @model_validator(mode="after")
-    def _every_zone_is_connected(self) -> "Network":
+    def _every_zone_is_connected(self) -> Self:
         """Reject zones that no connection touches."""
         # for _ in self.connections:
         #     for z in c.zones:

@@ -13,9 +13,6 @@ MAP ?= $(DATA_DIR)/maps/easy/01_linear_path.txt
 # (override with: make run V=-vv)
 V ?=
 
-# everything the linters look at
-# (tests are only included once they exist: mypy errors out on a directory
-# that holds no .py files at all)
 TEST_PY    := $(wildcard $(TEST_DIR)/*.py)
 LINT_PATHS := $(SRC_DIR) $(if $(TEST_PY),$(TEST_DIR))
 
@@ -29,7 +26,6 @@ DIST_DIR  := dist
 STAGE_DIR := $(DIST_DIR)/$(NAME)_turnin
 TURNIN    := $(DIST_DIR)/$(NAME)_turnin_$(TAG).tar.gz
 
-# doc sources and the files they compile to
 NOTES_DIR := $(DOCS_DIR)notes
 PUML_SRC  := $(wildcard $(NOTES_DIR)/*.puml)
 D2_SRC    := $(wildcard $(NOTES_DIR)/*.d2)
@@ -38,8 +34,7 @@ PUML_OUT  := $(PUML_SRC:.puml=.png)
 D2_OUT    := $(D2_SRC:.d2=.svg)
 TYP_OUT   := $(TYP_SRC:.typ=.pdf)
 
-# README diagrams: plantuml -> svg, written next to their source and
-# committed, so GitHub can show them in the README
+# README diagrams
 DIAG_DIR      := $(DOCS_DIR)readme-diagrams
 DIAG_PUML_SRC := $(wildcard $(DIAG_DIR)/*.puml)
 DIAG_PUML_OUT := $(DIAG_PUML_SRC:.puml=.svg)
@@ -79,7 +74,6 @@ flake8:
 
 # ruff linter
 # (more throrough than flake8,
-# and I (lrain) need it for my code editor anyway,
 # so i might as well include optionally)
 ruff:
 	uv run ruff check $(LINT_PATHS)
@@ -126,9 +120,8 @@ docs-readme: $(DIAG_PUML_OUT) $(DIAG_PUML_DARK)
 %.svg: %.d2
 	d2 $< $@
 
-# README diagrams are flattened through rsvg-convert (cairo): text becomes
-# glyph outlines and no CSS/fonts remain, so simple markdown renderers
-# (no CSS, no textLength) draw them the same as a browser does
+# rsvg-convert (cairo) conversion to fix diagram rendering
+#  text becomes glyph outlines and no CSS/fonts remain 
 
 # dark-mode variant (must come before the generic %.svg rule)
 %-dark.svg: %.puml
@@ -144,13 +137,7 @@ docs-readme: $(DIAG_PUML_OUT) $(DIAG_PUML_DARK)
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # turn-in
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-# The turn-in tarball is a self-contained copy of the project (source + maps +
-# README and its companion docs + docs/, notes and diagrams included), minus
-# dev cruft, the subject PDF, the alternate d2/mermaid/plantuml versions of the
-# README diagrams and the test suite (the subject says tests are neither
-# submitted nor graded).
-# Download it onto a school machine, extract it, and commit the tree into the
-# intranet git repo.
+# turn-in tarball with everything I want to turn in
 
 # fail early if TAG wasn't provided
 require-tag:

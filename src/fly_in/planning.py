@@ -7,7 +7,7 @@ what comes out: the lanes, and which drone flies which.
 import heapq
 import logging
 from itertools import count
-from typing import NamedTuple
+from typing import NamedTuple, Self
 
 from .cost import ZERO, Cost
 from .graph import Arc, Graph, Node
@@ -30,7 +30,7 @@ class Plan(NamedTuple):
     assignment: list[int]
 
     @classmethod
-    def from_lanes(cls, lanes: list[Lane], nb_drones: int) -> "Plan":
+    def from_lanes(cls, lanes: list[Lane], nb_drones: int) -> Self:
         """Hand the drones out over lanes and predict the turn count.
 
         Drones go out one at a time, each to the lane where it lands

@@ -2,6 +2,7 @@
 
 from typing import NamedTuple
 
+from .lane import Lane
 from .model import (
     Connection,
     Drone,
@@ -10,7 +11,6 @@ from .model import (
     Zone,
     ZoneType,
 )
-from .lane import Lane
 from .occupancy import Occupancy
 from .planning import Plan
 

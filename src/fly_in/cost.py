@@ -5,6 +5,7 @@ without importing each other.
 """
 
 from dataclasses import dataclass
+from typing import Self
 
 from .model import Zone
 
@@ -26,24 +27,28 @@ class Cost:
     priority: int
 
     @classmethod
-    def entering(cls, zone: Zone) -> "Cost":
+    def entering(cls, zone: Zone) -> Self:
         """Cost of moving into zone: its turns, -1 if it's a priority zone."""
         z_type = zone.attributes.type
         return cls(z_type.cost, -int(z_type.is_preferred))
 
     # component-wise arithmetic
     # (a plain tuple's + would concatenate instead)
-    def __add__(self, other: "Cost") -> "Cost":
+    def __add__(self, other: Self) -> Self:
         """Component-wise self + other."""
-        return Cost(self.turns + other.turns, self.priority + other.priority)
+        return type(self)(
+            self.turns + other.turns, self.priority + other.priority
+        )
 
-    def __sub__(self, other: "Cost") -> "Cost":
+    def __sub__(self, other: Self) -> Self:
         """Component-wise self - other."""
-        return Cost(self.turns - other.turns, self.priority - other.priority)
+        return type(self)(
+            self.turns - other.turns, self.priority - other.priority
+        )
 
-    def __neg__(self) -> "Cost":
+    def __neg__(self) -> Self:
         """Component-wise -self: the cost of a twin arc."""
-        return Cost(-self.turns, -self.priority)
+        return type(self)(-self.turns, -self.priority)
 
 
 ZERO = Cost(0, 0)

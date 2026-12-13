@@ -224,7 +224,8 @@ The full description,
 with worked examples and all graph theory terms explained,
 is in [docs/algorithm.md](docs/algorithm.md).
 
-TL;DR:
+**TL;DR:**
+
 Every zone on the map is split into an IN and an OUT half,
 which are joined by an arc that carries a zone's capacity.
 Every connection becomes arcs costing `(turns, priority)`.
@@ -310,3 +311,10 @@ Claude Opus 5.5 was used for:
 - Converting my references into markdown
   and filling out some missing information
 - Proofreading some of my README text
+- generating some of the diagram code.
+  I learned plantuml as part of this project,
+  and trialed it against mermaid.js and d2,
+  both of which I had worked with beforehand;
+  for use in future projects.
+  At some point I had enough of writing diagramming languages,
+  at  least for fly in.
