@@ -5,7 +5,8 @@ that passes `mypy` and `flake8`.
 This document explains the main choices behind the classes,
 for readers who haven't used these tools much.
 
-## A few terms
+## A few terms...
+...in case the rank02 python module knowledge is rusty:
 
 - A **class** describes a kind of object;
   an **instance** is one object of that kind.
@@ -27,30 +28,15 @@ for readers who haven't used these tools much.
   (`tuple`, `frozenset`, frozen dataclasses);
   mutable ones usually aren't (`list`, `dict`, `set`).
 
-## Pydantic at the boundary
+## Pydantic
 
-[Pydantic](https://docs.pydantic.dev) checks data against the type hints of a class
-when an object is created.
-For example, `ZoneAttribute` declares `max_drones: Capacity = 1`,
-where `Capacity` is an `int` that must be `>= 1`.
-`ZoneAttribute.model_validate({"max_drones": "3"})` gives `max_drones=3`,
-converted from the string,
-while `"0"` or `"three"` raise a `ValidationError` naming the field.
-`extra="forbid"` rejects unknown keys,
-so a typo like `[max_drone=2]` fails instead of being silently ignored.
+[Pydantic](https://docs.pydantic.dev) was chosen
+because it reduces the need to hand write a lot of the type checks
+and subsequent error raising on parsed text
+It checks data against the type hints of a class
+when an object is created automatically.
 
-That makes it a good fit for the parser:
-the map file is untrusted text,
-and pydantic turns it into typed, checked objects,
-with an error message for every field.
-
-The model classes use pydantic;
-the algorithm classes (`Cost`, `Lane`, `Arc`, `Plan`, ...) don't.
-They're built from data that has already been validated,
-pydantic's checks would only make them slower,
-and they're created far more often.
-
-Two details:
+### Implementation details
 
 - `ZoneAttribute` is a pydantic `BaseModel`,
   validated straight from the parsed `key=value` dict
@@ -65,22 +51,15 @@ Two details:
 
 ## Frozen model classes
 
-`Location`, `ZoneAttribute`, `Zone`, `Connection` and `Drone` are all frozen.
+It generally is good pratice to make variables that don't need to be mutated immutable.
+Thus `Location`, `ZoneAttribute`, `Zone`, `Connection` and `Drone` are all frozen.
 
-- **The map doesn't change** while drones fly over it.
-  Making that impossible, rather than just not doing it,
-  rules out a whole class of bugs.
-- **They have to be hashable.**
-  A `Connection` stores its zones in a `frozenset`,
-  `Occupancy` uses drones and places as dict keys,
-  the planning graph keys everything by `Node(zone, side)`,
-  and `Simulation` looks connections up by `frozenset({zone_a, zone_b})`.
-  A mutable object can't safely be any of those:
-  if its hash changed while it's in a dict,
-  the dict would never find it again.
-- **Equality by value.**
-  A frozen dataclass compares its fields,
-  so two `Location(1, 2)` are equal.
+The map, that is the layout of the zones and their connections,
+as well as the data belonging to them read out of the map file,
+does not change while drones are in flight.
+Thus, instead of just trying to not mutate them after reading
+they are impossible to mutate outright,
+ruling out a whole class of bugs.
 
 `Network` is not frozen,
 because `adjacent` is a `cached_property`,
@@ -106,6 +85,12 @@ in a separate [`Occupancy`](../src/fly_in/occupancy.py) object.
 
 ![Occupancy maps each drone to its place, versus zones holding sets of drones](readme-diagrams/08-drone-to-place-dark.svg)
 
+This has a couple of advantages:
+
+- **A drone can only be in one place.**
+  With `drone -> place`, a drone is a single key with a single value.
+  With `place -> drones`, nothing stops the same drone
+  from ending up in two zones' sets after a bug.
 - **Zones stay frozen.**
   If a zone held its drones,
   it would change every turn,
@@ -116,18 +101,15 @@ in a separate [`Occupancy`](../src/fly_in/occupancy.py) object.
   `Occupancy` is what's happening on this turn.
   The planner only needs the first,
   the simulation needs both.
-- **A drone can only be in one place.**
-  With `drone -> place`, a drone is a single key with a single value.
-  With `place -> drones`, nothing stops the same drone
-  from ending up in two zones' sets after a bug.
 - **Zones and connections are treated the same.**
   A drone in flight to a restricted zone is on a connection.
   Because `Occupancy` maps to an `Occupiable`,
   it doesn't care which kind of place it is.
 
 The question the simulation asks most often
-is "is there room in this place?",
-which `place -> drones` would answer directly.
+isn't "where is *drone_id*",
+it's "is there room in this place?",
+which `place -> drones` answers directly.
 `Occupancy` answers it just as fast
 by keeping a count per place next to the main mapping,
 updated on every move.
@@ -158,15 +140,18 @@ instead of `if zone is start or zone is end` checks throughout the code.
 `TerminalZone` still keeps the declared `max_drones` in its attributes,
 it just doesn't report it.
 
-## Enums that carry behaviour
+## Enums
+
+### Enums carrying behaviour
 
 `ZoneType` doesn't only list the four types,
-it also answers `cost`, `is_passable` and `is_preferred`.
+it also stores information about `cost`, `is_passable` and `is_preferred`.
 The rule "restricted costs 2" lives in exactly one place,
-and every other module asks the type
+the immutable enum read straight from the map file.
+ Every other module checks the type of that enum
 instead of comparing strings.
 
-Other enums:
+# Other enums
 
 - `Keyword` is a `StrEnum`,
   so the raw string from the file can be matched against it directly.
@@ -174,28 +159,7 @@ Other enums:
   so they can be passed straight to `logging` or used as a list index.
   A plain `Enum` member is not an int,
   so `argv[CliArgs.PATH]` would raise.
-- `Side` (`IN` / `OUT`) names the two halves of a split zone.
-
-## NamedTuples for small result types
-
-`Plan`, `Flight`, `Node`, `NodePq` and `ArcVisit` are `NamedTuple`s:
-tuples whose fields have names and type hints.
-
-- **Immutable and hashable**:
-  `Node` is a dict key all over the planning graph.
-- **Ordered like tuples**:
-  `NodePq` sorts by its fields in order (cost, then tie-breaker),
-  which is exactly what `heapq` needs.
-- **Unpackable**:
-  `cost_to, _, node = heapq.heappop(heap)`.
-- **Lightweight**:
-  they're created in large numbers in the search loop,
-  and need no methods of their own.
-
-`Plan` also has a classmethod, `Plan.from_lanes`,
-an **alternative constructor**:
-it builds a `Plan` from lanes by scoring them,
-so the scoring logic lives with the type it produces.
+- `Side` (`IN` / `OUT`) is used to name each half of a split zone.
 
 ## `Cost` instead of a plain tuple
 
@@ -204,7 +168,27 @@ but tuples can't do the arithmetic:
 `(1, 0) + (1, -1)` gives `(1, 0, 1, -1)`, not `(2, -1)`.
 `Cost` is a dataclass with:
 
-- `frozen=True`: it's a value, like an `int`;
+### `frozen=True` (it's a value, like an `int`)
+An instance of `Cost`,
+conceptually,
+stores the same type of value as an `int`.
+What matters is what the object contains,
+not what copy someone is holding.
+
+```python
+a = 3
+b = a
+a += 1        
+b #still 3             
+
+
+xs = [1]
+ys = xs
+xs is ys
+```
+
+The meaning of 3 
+
 - `order=True`: `<` compares fields in order, like a tuple,
   so it works with `heapq` and `min`;
 - `slots=True`: no per-object `__dict__`,

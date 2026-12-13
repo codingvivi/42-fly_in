@@ -10,10 +10,6 @@ from typing import Self
 from .model import Zone
 
 
-# frozen: costs are values, like ints; nothing should change one in place
-# order: compares (turns, priority) left to right, like a tuple would,
-# so < and heapq work on costs
-# slots: no per-object __dict__; smaller and faster, and there are many
 @dataclass(frozen=True, order=True, slots=True)
 class Cost:
     """What a route costs: fewer turns first, then more priority zones.
@@ -32,8 +28,8 @@ class Cost:
         z_type = zone.attributes.type
         return cls(z_type.cost, -int(z_type.is_preferred))
 
-    # component-wise arithmetic
-    # (a plain tuple's + would concatenate instead)
+    # to make arithmetic possible,
+    # instead of concatination
     def __add__(self, other: Self) -> Self:
         """Component-wise self + other."""
         return type(self)(
