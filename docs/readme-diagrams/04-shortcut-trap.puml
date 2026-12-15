@@ -1,5 +1,5 @@
 @startuml
-' tests/maps/edge/head_on.txt, IN/OUT halves folded together
+' data/maps/edge/head_on.txt, IN/OUT halves folded together
 ' bold = carries flow, red = round 2 search path, dashed = twin
 left to right direction
 

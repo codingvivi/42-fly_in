@@ -265,12 +265,12 @@ Turn counts from `sh scripts/turns.sh`:
 
 ### Edge cases
 
-Extra maps in [`tests/maps/edge/`](tests/maps/edge):
+Extra maps in [`data/maps/edge/`](data/maps/edge):
 
 | map | what it checks | result |
 |---|---|---|
-| `unreachable_end.txt` | no route to end | error, exit 1 |
-| `all_paths_blocked.txt` | every route blocked | error, exit 1 |
+| `no_route/unreachable_end.txt` | no route to end | error, exit 1 |
+| `no_route/all_paths_blocked.txt` | every route blocked | error, exit 1 |
 | `one_drone.txt` | a single drone | 2 turns |
 | `many_drones.txt` | 1000 drones, 3 lanes | 335 turns |
 | `restricted_bottleneck.txt` | restricted zone as the only way through | 5 turns |

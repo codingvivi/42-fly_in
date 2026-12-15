@@ -7,7 +7,7 @@
 ├── Makefile
 ├── pyproject.toml          project metadata, dependencies, tool config
 ├── uv.lock                 exact dependency versions
-├── data/maps/              the subject's maps
+├── data/maps/              the subject's maps + edge/ (hand-made edge cases)
 ├── src/fly_in/
 │   ├── __main__.py         command line entry point
 │   ├── parser.py           map file -> Network
@@ -25,13 +25,12 @@
 │   ├── simulation.py       the turn loop
 │   ├── output.py           turn lines, colors, stats
 │   └── logs.py             -v / -vv logging setup
-├── tests/                  pytest suite + edge-case maps (not turned in)
+├── tests/                  pytest suite (not turned in)
 ├── scripts/turns.sh        turn count of every map
 ├── docs/
 │   ├── algorithm.md        how the planning works, with worked examples
 │   ├── code-walkthrough.md this tour of the code
 │   ├── design-decisions.md why the classes look the way they do
-│   ├── cheatsheet.md       Python cheatsheet
 │   ├── readme-diagrams/    the docs' diagrams: plantuml sources + rendered SVGs
 │   └── notes/              working notes
 └── extras/fly_in_viz/      Tk replay window, a personal tool (not turned in)

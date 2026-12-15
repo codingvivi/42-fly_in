@@ -1,4 +1,4 @@
-"""Hand-made edge-case maps in tests/maps/edge, end to end.
+"""Hand-made edge-case maps in data/maps/edge, end to end.
 
 Each map's header comment says what it checks and how many turns it
 should take; these tests hold the program to that.
@@ -13,7 +13,7 @@ from fly_in.parser import MapParser
 from fly_in.planning import Plan, Planner
 from fly_in.simulation import Simulation
 
-EDGE_DIR = Path(__file__).parents[1] / "maps" / "edge"
+EDGE_DIR = Path(__file__).parents[2] / "data" / "maps" / "edge"
 
 
 def _plan(name: str) -> tuple[Plan, int]:
@@ -34,7 +34,8 @@ def test_no_route_is_a_clean_error(
     name: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """No route: exit code 1, one line on stderr, nothing on stdout."""
-    assert main(["fly_in", str(EDGE_DIR / f"{name}.txt")]) == 1
+    path = EDGE_DIR / "no_route" / f"{name}.txt"
+    assert main(["fly_in", str(path)]) == 1
     out, err = capsys.readouterr()
     assert out == ""
     assert err == "ValueError: no route from start to goal\n"

@@ -14,8 +14,8 @@ from .simulation import Simulation
 logger = logging.getLogger(__name__)
 
 
-# IntEnum, not Enum: these index sys.argv, and a plain Enum member is not
-# an int, so argv[CliArgs.PATH] raises TypeError
+# IntEnums index sys.argv
+# plain enum is not an int and raises TypeError
 class CliArgs(IntEnum):
     """Positions of the positional arguments in argv."""
 
@@ -72,13 +72,11 @@ def main(argv: list[str]) -> int:
         len(network.connections),
     )
 
-    # only the expected failure (end unreachable); anything else is a bug
     try:
         p = Planner(network).run()
-    except ValueError as e:
+        log = Simulation(network, p).run()
+    except (ValueError, AssertionError) as e:
         return _fail(path, e)
-
-    log = Simulation(network, p).run()
 
     # colors in a terminal, plain text when piped to a file or grader
     color = sys.stdout.isatty()

@@ -114,7 +114,7 @@ class Graph:
 
     def arcs_from(self, node: Node) -> list[Arc]:
         """Every arc leaving node, twins included; [] if there are none."""
-        # .get, not []: a lookup must not add keys to the defaultdict
+        # .get, not [] since a lookup must not add keys to the defaultdict
         return self._arcs_from.get(node, [])
 
     def arcs(self) -> Iterator[Arc]:
@@ -124,7 +124,7 @@ class Graph:
 
     def opposing_flows(self) -> list[tuple[Arc, Arc]]:
         """Pairs of opposite arcs a -> b and b -> a that both carry flow."""
-        # real arcs between zones only: twins have cap 0
+        # filter out twings with cap > 0
         between = {
             (arc.tail.zone, arc.head.zone): arc
             for arc in self.arcs()

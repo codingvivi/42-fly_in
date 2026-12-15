@@ -33,3 +33,7 @@ packages = ["src/fly_in"]
 pythonpath = ["tests"]
 testpaths = ["tests"]
 addopts = "--strict-markers"
+
+[tool.mypy]
+# so a bare `mypy .` at the root skips the venv, builds and side projects
+exclude = ["^\\.venv/", "^dist/", "^extras/", "^vendor/"]

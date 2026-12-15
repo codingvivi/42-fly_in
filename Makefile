@@ -147,12 +147,14 @@ require-tag:
 stage:
 	rm -rf $(STAGE_DIR)
 	mkdir -p $(STAGE_DIR)
-	rsync -a --filter=':- .gitignore' \
+	rsync -a --include='/$(NOTES_DIR)/johnson-potentials.pdf' \
+		--filter=':- .gitignore' \
 		--exclude='.git/' --exclude='.jj/' --exclude='.hypothesis/' \
 		--exclude='$(DIST_DIR)/' --exclude='$(TEST_DIR)/' --exclude='$(VENDOR_DIR)/'\
 		--exclude='extras/' \
 		--exclude='/$(DIAG_DIR)/d2/' --exclude='/$(DIAG_DIR)/mermaid/' \
 		--exclude='/$(DIAG_DIR)/plantuml/' --exclude='/$(DOCS_DIR)42/' \
+		--exclude='/$(DOCS_DIR)cheatsheet.md' \
 		./ $(STAGE_DIR)/
 	cp .gitignore $(STAGE_DIR)/.gitignore
 

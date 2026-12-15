@@ -1,0 +1,2 @@
+[flake8]
+exclude = .venv,.git,.jj,dist,extras,vendor,.mypy_cache
