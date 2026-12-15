@@ -17,7 +17,7 @@ def test_str_is_the_output_label(drone_id: int, expected: str) -> None:
 
 
 def test_drones_are_hashable_and_compare_by_id() -> None:
-    """Drones are as differentiable as they should be"""
+    """Drones are as distinguishable as they should be"""
     assert Drone(id=1) == Drone(id=1)
     assert Drone(id=1) != Drone(id=2)
     assert len({Drone(id=1), Drone(id=1), Drone(id=2)}) == 2

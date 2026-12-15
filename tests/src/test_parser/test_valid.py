@@ -211,7 +211,7 @@ def test_color_round_trips(write_map: WriteMap, value: str) -> None:
 
 
 def test_color_defaults_to_none(write_map: WriteMap) -> None:
-    """Page 11: color is optional, "default: none"."""
+    """§VI: color is optional, "default: none"."""
     network = MapParser(write_map(_chain(hub()))).parse_file()
 
     assert check_zone_in_set(network.zones, "testhub").attributes.color is None

@@ -43,21 +43,21 @@ class Plan(NamedTuple):
 
         # lane length and lane (given number as ID)
         heap = [(lane.length, i) for i, lane in enumerate(lanes)]
-        # sort the heap
+        # turn the list into a heap
         heapq.heapify(heap)
 
         turns = 0
         assignment: list[int] = []
 
         for _ in range(nb_drones):
-            # get length and lane of that length
+            # pop the lane where the next drone lands soonest
             lands, i = heapq.heappop(heap)
             # add drone (index of assignment) to lane no. i
             assignment.append(i)
             # update total turns
             turns = lands
-            # add used lane to queue
-            # with increase length (since occupied by +1 drones)
+            # put the lane back:
+            # its next drone lands one turn later
             heapq.heappush(heap, (lands + 1, i))
         return cls(turns, lanes, assignment)
 
@@ -154,7 +154,7 @@ class Planner:
     def search(self) -> tuple[list[Arc] | None, dict[Node, Cost]]:
         """Cheapest source -> sink path over arcs that still have room.
 
-        Arcs are weighed by reduced cost (see reduced_cost), which the
+        Arcs are weighted by reduced cost (see reduced_cost), which the
         potentials keep >= 0 even on twins with negative cost.
 
         Returns (path, dist):

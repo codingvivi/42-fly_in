@@ -46,7 +46,7 @@ class Arc:
     cap: int
     cost: Cost
     flow: int = 0
-    # don't print the twin arc to avoid infinite loop
+    # don't print the twin arc to avoid infinite recursion
     twin: "Arc|None" = field(default=None, repr=False)
 
     @property
@@ -123,7 +123,7 @@ class Graph:
             yield from arcs
 
     def opposing_flows(self) -> list[tuple[Arc, Arc]]:
-        """Check if two drones cross same path in opposite directions"""
+        """Pairs of opposite arcs a -> b and b -> a that both carry flow."""
         # real arcs between zones only: twins have cap 0
         between = {
             (arc.tail.zone, arc.head.zone): arc
@@ -172,7 +172,7 @@ class Graph:
                     # default if next gets nothing, instead of StopIteration
                     None,
                 )
-                # arc is none = none of arcs leading node have unused flow
+                # arc is none = none of the arcs leaving node have unused flow
                 # dead ends can never have flow!
                 if arc is None:
                     raise ValueError(f"flow stops at {node}")
