@@ -132,7 +132,7 @@ def test_path_arcs_are_chained() -> None:
     network = MapParser(MAPS_DIR / "easy" / "02_simple_fork.txt").parse_file()
     arcs, _ = Planner(network).search()
     assert arcs is not None
-    for prev, nxt in zip(arcs, arcs[1:]):
+    for prev, nxt in zip(arcs, arcs[1:], strict=False):
         assert prev.head == nxt.tail
 
 
