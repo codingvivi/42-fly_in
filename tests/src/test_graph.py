@@ -14,10 +14,10 @@ from helpers import (
     zone,
 )
 
+from fly_in.cost import Cost
 from fly_in.graph import Arc, Graph, Node, Side
 from fly_in.model import Network
 from fly_in.parser import MapParser
-from fly_in.cost import Cost
 
 MAPS_DIR = Path(__file__).parents[2] / "data" / "maps"
 ALL_MAPS = sorted(MAPS_DIR.glob("*/*.txt"))
