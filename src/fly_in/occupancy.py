@@ -6,7 +6,7 @@ from .model import Drone, Occupiable, Zone
 
 
 # mapping has no __setitem__
-# unless you define it you cant assign with occupancy[drone] = zone
+# unless you define it you can't assign with occupancy[drone] = zone
 class Occupancy(Mapping[Drone, Occupiable]):
     """A drone -> place mapping"""
 
@@ -14,7 +14,7 @@ class Occupancy(Mapping[Drone, Occupiable]):
         """Place every drone at start."""
         # build initial dict with all drones at start
         self._at: dict[Drone, Occupiable] = dict.fromkeys(drones, start)
-        # so i dont have to scan each drone per count querry
+        # so I don't have to scan each drone per count query
         # _at[Occupiable, Drone] would solve this but allow for drone dupes
         self._counts: dict[Occupiable, int] = {start: len(drones)}
 

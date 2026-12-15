@@ -73,8 +73,8 @@ flake8:
 	uvx flake8 $(LINT_PATHS)
 
 # ruff linter
-# (more throrough than flake8,
-# so i might as well include optionally)
+# (more thorough than flake8,
+# so I might as well include optionally)
 ruff:
 	uv run ruff check $(LINT_PATHS)
 

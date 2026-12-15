@@ -181,7 +181,7 @@ class Planner:
                     continue
 
                 reduced = self.reduced_cost(arc)
-                # if johnsoning didnt work
+                # if johnsoning didn't work
                 if reduced < ZERO:
                     raise ValueError(
                         f"negative reduced cost {reduced} on "

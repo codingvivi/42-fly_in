@@ -31,7 +31,7 @@ def _split_flags(argv: list[str]) -> tuple[list[str], int]:
     verbosity = 0
 
     for arg in argv[1:]:
-        # if every character after after -v is v
+        # if every character after the - is v
         if arg.startswith("-") and set(arg[1:]) == {"v"}:
             verbosity += len(arg) - 1
         else:

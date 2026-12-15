@@ -46,7 +46,7 @@ class Arc:
     cap: int
     cost: Cost
     flow: int = 0
-    # dont print the twin arc to avoid infinite loop
+    # don't print the twin arc to avoid infinite loop
     twin: "Arc|None" = field(default=None, repr=False)
 
     @property
@@ -92,7 +92,7 @@ class Graph:
                 continue
 
             zone_tail = Node(zone, Side.OUT)
-            # add inta-zone arc
+            # add intra-zone arc
             self._add_arc(
                 Node(zone, Side.IN),
                 zone_tail,
@@ -162,7 +162,7 @@ class Graph:
             while node != self.sink:
                 # get remaining arc with flow, or none
                 arc = next(
-                    # get a or 0 if a not in remaminig
+                    # get a or 0 if a not in remaining
                     # then skip 0 instead of crashing
                     (
                         a

@@ -34,7 +34,7 @@ class Connection(Occupiable):
         """The zone at the other end; KeyError if zone isn't on this."""
         if zone not in self.zones:
             raise KeyError(f"{zone.name!r} not in this connection")
-        # (element,) unpacks one element iterable
+        # (element,) unpacks one-element iterable
         # should complain if more than one member
         (other,) = self.zones - {zone}
         return other

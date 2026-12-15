@@ -44,7 +44,7 @@ class Keyword(StrEnum):
 
 # ~~~~~ Text helpers ~~~~~
 # ripped out since parser was growing big,
-# and since they arent really about operating on class specific data
+# and since they aren't really about operating on class specific data
 
 
 def _describe(exception: ValidationError) -> str:
@@ -90,7 +90,7 @@ def _split_metadata(
     if not meta_str.endswith("]"):
         raise ParseError(line_nbr, "Unterminated [")
 
-    # break down by whitespaces
+    # break down by whitespace
     meta_strs: tuple[str, ...] = tuple(meta_str.removesuffix("]").split())
 
     return (defs_strs, meta_strs)
@@ -143,7 +143,7 @@ def _parse_zone_metadata(
         # pydantic does all the type coercion
         return ZoneAttribute.model_validate(raw_metadata)
     except ValidationError as exc:
-        # make newline seprated string with all errors
+        # make newline-separated string with all errors
         raise ParseError(line_nbr, _describe(exc)) from exc
 
 

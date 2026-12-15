@@ -195,7 +195,7 @@ def test_zone_meta_round_trip(
 def test_color_round_trips(write_map: WriteMap, value: str) -> None:
     """Check if color string gets read accurately.
     Since there is no fixed list,
-    arbitrary non whitespaced strings get checked
+    arbitrary non-whitespace strings get checked
     """
     map_txt = _chain(
         hub(meta=[color(value)]),
@@ -290,7 +290,7 @@ def test_max_link_capacity_round_trips(
 
 
 def test_link_capacity_defaults_to_one(write_map: WriteMap) -> None:
-    """Check for optional max_link_capacity defaulting: to 1."""
+    """Check for optional max_link_capacity defaulting to 1."""
     network = MapParser(write_map(_chain(hub()))).parse_file()
 
     for name in ("start-testhub", "testhub-end"):

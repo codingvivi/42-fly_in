@@ -1,4 +1,4 @@
-"""Loggin setup for CLI"""
+"""Logging setup for the CLI."""
 
 import logging
 import sys
@@ -7,7 +7,7 @@ from typing import Self
 
 
 # logging doesn't unwrap enums
-# so i would have to .value during every usage:
+# so I would have to .value during every usage:
 # logging.basicConfig(level=Verbosity.QUIET.value)
 # IntEnum fixes this
 class Verbosity(IntEnum):

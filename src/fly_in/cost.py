@@ -29,7 +29,7 @@ class Cost:
         return cls(z_type.cost, -int(z_type.is_preferred))
 
     # to make arithmetic possible,
-    # instead of concatination
+    # instead of concatenation
     def __add__(self, other: Self) -> Self:
         """Component-wise self + other."""
         return type(self)(
