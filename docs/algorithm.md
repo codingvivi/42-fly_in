@@ -301,7 +301,7 @@ where:
 
 A reduced cost is never negative (0 at the lowest),
 and the cheapest path stays the cheapest.
-For a more detailed explanation, see [the Johnson potentials notes](notes/johnson-potetials.typ).
+For a more detailed explanation, see [the Johnson potentials notes](notes/johnson-potentials.typ).
 
 <!--
 <picture>
@@ -316,7 +316,7 @@ For a more detailed explanation, see [the Johnson potentials notes](notes/johnso
 - The search does **not** stop when it reaches the sink.
   Every reachable node needs its final distance,
   or the next round could meet a negative reduced cost
-  (see the impossible case in section 3 of [the Johnson potentials notes](notes/johnson-potetials.typ)).
+  (see the impossible case in section 3 of [the Johnson potentials notes](notes/johnson-potentials.typ)).
 - If a reduced cost is ever negative anyway,
   the search raises instead of returning a wrong path.
 
