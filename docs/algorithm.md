@@ -90,9 +90,9 @@ that fixes both:
   and the cost of entering the zone at its head.
 - **Blocked zones are left out.**
   No arc leads into them, so no route can use them.
-- **Start and end are uncapped**,
-  but no zone can ever need to hold more than every drone,
-  so their capacity is clamped to `nb_drones`.
+- **Every zone's capacity is clamped to `nb_drones`**,
+  since no zone can ever need to hold more than every drone.
+  This matters for start and end, which are uncapped.
 - The **source** is `start_out`,
   the **sink** is `end_in`.
 
@@ -120,7 +120,7 @@ It works as follows:
 1. repeat.
 
 After *k* rounds, the flow is the cheapest possible flow of size *k*,
-in other words the best set of *k* routes.
+in other words the *k* routes with the lowest total cost.
 
 In more detail:
 
@@ -253,7 +253,7 @@ of which there are two per arc:
 The path found by Dijkstra on such a graph isn't where a drone flies,
 it's an **augmenting path**.
 Augmenting paths work the same as diffs in git.
-+1 means an addition to an arc's flow (or lines of code),
++1 means an addition to an arc's flow (like an added line in a git diff),
 -1 a subtraction,
 the augmenting path itself is akin to the whole list of changes,
 the whole diff.

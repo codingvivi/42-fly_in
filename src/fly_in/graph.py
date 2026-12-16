@@ -124,10 +124,10 @@ class Graph:
 
     def opposing_flows(self) -> list[tuple[Arc, Arc]]:
         """Pairs of opposite arcs a -> b and b -> a that both carry flow."""
-        # filter out twings with cap > 0
         between = {
             (arc.tail.zone, arc.head.zone): arc
             for arc in self.arcs()
+            #  exclude twins by having cap>0
             if arc.cap > 0 and arc.tail.zone != arc.head.zone
         }
         pairs: list[tuple[Arc, Arc]] = []
