@@ -70,8 +70,8 @@ uv run python -m fly_in [-v | -vv] <map-file>
 | flag | prints (on stderr) |
 |---|---|
 | *(none)* | only warnings and errors |
-| `-v` | map summary, the chosen plan, and end-of-run stats |
-| `-vv` | everything above, plus every parsed line, every planning round, and the full traceback on errors |
+| `-v` | map summary, the chosen plan, each zone's and connection's occupancy after every turn, and end-of-run stats |
+| `-vv` | everything above, plus every parsed line, the planning graph, each round's augmenting path and lanes, which drones each lane sends, where the fleet is after every turn, who departed and landed (against the planned turn), and the full traceback on errors |
 
 The turn lines themselves always go to stdout,
 so `python -m fly_in map.txt > out.txt` captures exactly the required output
@@ -164,11 +164,23 @@ INFO __main__: data/maps/medium/03_priority_puzzle.txt: 5 drones, 7 zones, 7 con
 INFO fly_in.planning: graph saturated after 2 lane(s)
 INFO fly_in.planning: plan: 2 lane(s), 6 turns
 D1-fast_junction D3-start-slow_path1
+INFO __main__: turn 1 zones: fast_junction 1/2
+INFO __main__: turn 1 links: start-fast_junction 1/1 (full), start-slow_path1 1/1 (full)
 D1-fast_path D2-fast_junction D3-slow_path1 D5-start-slow_path1
+INFO __main__: turn 2 zones: fast_junction 1/2, fast_path 1/1 (full), slow_path1 1/1 (full)
+INFO __main__: turn 2 links: fast_junction-fast_path 1/1 (full), start-fast_junction 1/1 (full), start-slow_path1 1/1 (full)
 D1-merge_point D2-fast_path D3-slow_path2 D4-fast_junction D5-slow_path1
+INFO __main__: turn 3 zones: fast_junction 1/2, fast_path 1/1 (full), merge_point 1/3, slow_path1 1/1 (full), slow_path2 1/1 (full)
+INFO __main__: turn 3 links: fast_junction-fast_path 1/1 (full), fast_path-merge_point 1/1 (full), slow_path1-slow_path2 1/1 (full), start-fast_junction 1/1 (full)
 D1-goal D2-merge_point D3-merge_point D4-fast_path D5-slow_path2
+INFO __main__: turn 4 zones: fast_path 1/1 (full), merge_point 2/3, slow_path2 1/1 (full)
+INFO __main__: turn 4 links: fast_junction-fast_path 1/1 (full), fast_path-merge_point 1/1 (full), merge_point-goal 1/2, slow_path1-slow_path2 1/1 (full), slow_path2-merge_point 1/1 (full)
 D2-goal D3-goal D4-merge_point D5-merge_point
+INFO __main__: turn 5 zones: merge_point 2/3
+INFO __main__: turn 5 links: fast_path-merge_point 1/1 (full), merge_point-goal 2/2 (full), slow_path2-merge_point 1/1 (full)
 D4-goal D5-goal
+INFO __main__: turn 6 zones: none
+INFO __main__: turn 6 links: merge_point-goal 2/2 (full)
 INFO __main__: stats:
 turns:            6
 drones:           5
@@ -212,6 +224,11 @@ The program's visual feedback is colored terminal output.
 - Color is only used when stdout is a terminal,
   not when stdout is piped or redirected
   (`sys.stdout.isatty()`).
+- With `-v`, every turn line is followed by the zone states:
+  each occupied zone and each connection used that turn,
+  against its capacity, marked `(full)` when nothing more fits,
+  for example `turn 1 zones: junction 2/2 (full)`.
+  Zone names keep their map color when stderr is a terminal.
 - Stats are printed when passing `-v`.
 - Planning trace is shown with `-vv`.
 

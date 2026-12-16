@@ -6,6 +6,7 @@ what comes out: the lanes, and which drone flies which.
 
 import heapq
 import logging
+from collections import Counter
 from itertools import count
 from typing import NamedTuple, Self
 
@@ -121,10 +122,15 @@ class Planner:
 
             candidate = Plan.from_lanes(self.graph.decompose(), nb_drones)
             logger.debug(
-                "%d lane(s): %d turns", len(candidate.lanes), candidate.turns
+                "round %d: %d lane(s), %d turns",
+                round_,
+                len(candidate.lanes),
+                candidate.turns,
             )
+            _log_lanes(candidate)
             # strict <: on a tie, fewer lanes is the simpler plan
             if best is None or candidate.turns < best.turns:
+                logger.debug("round %d: new best plan", round_)
                 best = candidate
 
         if best is None:
@@ -144,6 +150,7 @@ class Planner:
         path, dist = self.search()
         if path is None:
             return False
+        logger.debug("augmenting path: %s", _PathText(path))
         # add +1 to flow
         for arc in path:
             arc.push()
@@ -199,6 +206,7 @@ class Planner:
                     )
 
         dist = {node: visit.cost_to for node, visit in best.items()}
+        logger.debug("search reached %d node(s)", len(dist))
         if self.graph.sink not in best:
             logger.debug("sink unreachable in residual graph")
             return None, dist
@@ -229,3 +237,45 @@ class Planner:
             path.append(arc)
             end = arc.tail
         return path[::-1]
+
+
+def _node_text(node: Node) -> str:
+    """A node as zone_in / zone_out."""
+    return f"{node.zone.name}_{node.side.value}"
+
+
+class _PathText:
+    """An augmenting path, formatted only if the log line is emitted.
+
+    Twins (cap 0) are drawn as ~>: following one takes back flow
+    that an earlier lane sent the other way.
+    """
+
+    def __init__(self, path: list[Arc]) -> None:
+        """Keep the path; nothing is formatted yet."""
+        self.path = path
+
+    def __str__(self) -> str:
+        """start_out -> a_in -> ..., then the path's real cost."""
+        parts = [_node_text(self.path[0].tail)]
+        total = ZERO
+        for arc in self.path:
+            parts.append("~>" if arc.cap == 0 else "->")
+            parts.append(_node_text(arc.head))
+            total = total + arc.cost
+        return f"{' '.join(parts)} (cost {total.turns}, {total.priority})"
+
+
+def _log_lanes(plan: Plan) -> None:
+    """Debug-log each lane of plan: its zones, length and drone count."""
+    if not logger.isEnabledFor(logging.DEBUG):
+        return
+    drones = Counter(plan.assignment)
+    for i, lane in enumerate(plan.lanes):
+        logger.debug(
+            "  lane %d: %s, %d turns, %d drone(s)",
+            i,
+            "-".join(zone.name for zone in lane.zones),
+            lane.length,
+            drones[i],
+        )

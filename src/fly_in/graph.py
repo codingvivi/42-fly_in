@@ -4,6 +4,7 @@ Built once from a Network. The planner pushes flow along its arcs; the
 flow left on them at the end is the plan.
 """
 
+import logging
 from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -13,6 +14,8 @@ from typing import NamedTuple
 from .cost import ZERO, Cost
 from .lane import Lane
 from .model import Network, Zone
+
+logger = logging.getLogger(__name__)
 
 
 class Side(Enum):
@@ -89,6 +92,7 @@ class Graph:
         # add arcs
         for zone in network.zones:
             if not zone.attributes.type.is_passable:
+                logger.debug("zone %r is blocked: left out", zone.name)
                 continue
 
             zone_tail = Node(zone, Side.OUT)
@@ -111,6 +115,20 @@ class Graph:
                     conn.max_link_capacity,
                     Cost.entering(n),
                 )
+
+        # every _add_arc call stores an arc and its twin
+        nb_arcs = sum(len(arcs) for arcs in self._arcs_from.values()) // 2
+        logger.debug(
+            "planning graph: %d node(s), %d arc(s) + %d twin(s), "
+            "source %s_%s, sink %s_%s",
+            len(self._arcs_from),
+            nb_arcs,
+            nb_arcs,
+            self.source.zone.name,
+            self.source.side.value,
+            self.sink.zone.name,
+            self.sink.side.value,
+        )
 
     def arcs_from(self, node: Node) -> list[Arc]:
         """Every arc leaving node, twins included; [] if there are none."""

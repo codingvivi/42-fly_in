@@ -128,3 +128,88 @@ class Zone:
 
 Use it in parsers, where a misspelled attribute should be an error,
 not a map that quietly falls back to the default.
+
+## printf-style `%` formatting
+
+The old way of building strings, still used by `logging`:
+`"text %d more %s" % (a, b)` fills each `%…` placeholder with the next value, in order.
+
+```python
+"line %d: %s %r" % (4, "hub", "roof1")   # "line 4: hub 'roof1'"
+```
+
+### Which `%` prints what
+
+| Placeholder | Takes | Prints | Example | Result |
+|---|---|---|---|---|
+| `%s` | anything | `str(x)`: the readable form | `"%s" % "hub"` | `hub` |
+| `%r` | anything | `repr(x)`: the debug form, strings get quotes | `"%r" % "hub"` | `'hub'` |
+| `%d`, `%i` | a number | whole number, decimals cut off | `"%d" % 3.9` | `3` |
+| `%f` | a number | decimal, 6 places by default | `"%f" % 3.14159` | `3.141590` |
+| `%e` | a number | scientific notation | `"%e" % 12345.678` | `1.234568e+04` |
+| `%g` | a number | `%f` or `%e`, whichever is shorter | `"%g" % 100.0` | `100` |
+| `%x`, `%X` | an int | hexadecimal, lower / upper case | `"%x" % 255` | `ff` |
+| `%o` | an int | octal | `"%o" % 8` | `10` |
+| `%c` | an int or 1 char | one character | `"%c" % 65` | `A` |
+| `%%` | nothing | a literal `%` | `"100%%" % ()` | `100%` |
+
+`%s` works for everything, so it's the safe default.
+`%r` is the one for names in logs: the quotes show stray spaces and empty strings (`''`).
+`%d` refuses anything that isn't a number:
+
+```python
+"capacity %d" % "unlimited"   # TypeError: %d format: a real number is required, not str
+"capacity %s" % "unlimited"   # 'capacity unlimited'
+"capacity %s" % 3             # 'capacity 3'
+```
+
+That's why the parser's zone line uses `capacity %s`:
+the value is either a number or the word `unlimited`.
+
+### Width, alignment and precision
+
+Between the `%` and the letter: `%[flags][width][.precision]letter`.
+
+```python
+"[%5d]" % 42           # '[   42]'      width 5, right-aligned
+"[%-5d]" % 42          # '[42   ]'      - aligns left
+"[%05d]" % 42          # '[00042]'      0 pads with zeros
+"[%+d]" % 42           # '[+42]'        + always shows the sign
+"[%.2f]" % 3.14159     # '[3.14]'       2 decimal places
+"[%8.3f]" % 3.14159    # '[   3.142]'   width 8, 3 decimals
+"[%.3s]" % "abcdef"    # '[abc]'        for strings, precision cuts
+"[%-10s]" % "hub"      # '[hub       ]' columns of names
+"[%*d]" % (5, 42)      # '[   42]'      * takes the width from the values
+```
+
+### Named placeholders
+
+Take values from a dict instead of a tuple:
+
+```python
+"%(name)s at %(x)d" % {"name": "a", "x": 1}   # 'a at 1'
+```
+
+### In `logging`: pass the values, don't format them yourself
+
+```python
+logger.debug("line %d: %r", line_nbr, name)    # lazy
+logger.debug(f"line {line_nbr}: {name!r}")     # always builds the string
+```
+
+`logging` only fills in the placeholders if the message is actually shown.
+With the f-string, the string is built even when debug output is off.
+So for messages that print often, or that are slow to build, pass the values as arguments.
+
+### Gotchas
+
+- The number of values must match the number of placeholders:
+  `"%s %s" % ("a",)` raises "not enough arguments",
+  `"%s" % (1, 2)` raises "not all arguments converted".
+- A single tuple as the value has to be wrapped: `"%s" % ((1, 2),)` gives `'(1, 2)'`.
+- `%d` also takes `bool`, because `bool` is an `int`: `"%d" % True` is `'1'`.
+- In `logging`, a wrong placeholder doesn't crash the program:
+  it prints `--- Logging error ---` with a traceback to stderr and carries on,
+  so it's easy to miss until that line actually runs.
+- New code outside `logging` usually uses f-strings, where the same codes go after a colon:
+  `f"{x:5d}"`, `f"{pi:.2f}"`, `f"{name!r}"`.

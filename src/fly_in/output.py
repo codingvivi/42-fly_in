@@ -2,9 +2,9 @@
 
 from typing import Final, NamedTuple
 
-from .model import Zone
+from .model import Drone, Zone
 from .planning import Plan
-from .simulation import Turn
+from .simulation import Turn, TurnReport
 
 RESET = "\033[0m"
 DIM = "\033[2m"
@@ -143,3 +143,79 @@ def format_stats(s: Stats) -> str:
             f"total path cost:  {s.path_cost}",
         )
     )
+
+
+# ~~~~~ per-turn reports ~~~~~
+# how many drone names a report line lists before cutting off
+_MAX_LISTED = 8
+
+
+def _names(drones: list[str]) -> str:
+    """Comma-separated, cut off after _MAX_LISTED with the full count."""
+    listed = ", ".join(drones[:_MAX_LISTED])
+    if len(drones) > _MAX_LISTED:
+        listed += f", ... ({len(drones)} in all)"
+    return listed
+
+
+def _usage(name: str, used: int, capacity: int) -> str:
+    """'name used/capacity', marked (full) when nothing more fits."""
+    full = " (full)" if used >= capacity else ""
+    return f"{name} {used}/{capacity}{full}"
+
+
+def format_occupancy(report: TurnReport, color: bool = False) -> list[str]:
+    """Zone and connection use after one turn, against their capacity.
+
+    Start and end are left out: they hold any number of drones. A
+    connection counts the drones that started crossing it this turn,
+    which is what max_link_capacity limits.
+    """
+    zones = [
+        _usage(
+            paint(zone.name, zone.attributes.color) if color else zone.name,
+            used,
+            zone.capacity,
+        )
+        for zone, used in report.zones
+    ]
+    links = [
+        _usage(
+            f"{DIM}{link.name}{RESET}" if color else link.name,
+            used,
+            link.capacity,
+        )
+        for link, used in report.links
+    ]
+    return [
+        f"turn {report.turn} zones: {', '.join(zones) or 'none'}",
+        f"turn {report.turn} links: {', '.join(links) or 'none'}",
+    ]
+
+
+def format_fleet(report: TurnReport) -> list[str]:
+    """Where the fleet is after one turn, and who left and landed."""
+    lines = [
+        f"turn {report.turn} fleet: {report.waiting} waiting, "
+        f"{report.in_zones} in zones, {report.in_flight} in flight, "
+        f"{report.delivered} delivered"
+    ]
+    if report.departed:
+        departed = [str(drone) for drone in report.departed]
+        lines.append(f"turn {report.turn} departed: {_names(departed)}")
+    if report.landed:
+        landed = [
+            f"{drone} (planned {planned})"
+            for drone, planned in report.landed
+        ]
+        lines.append(f"turn {report.turn} landed: {_names(landed)}")
+    return lines
+
+
+def late_landings(report: TurnReport) -> list[tuple[Drone, int]]:
+    """(drone, planned turn) for drones that landed off their plan."""
+    return [
+        (drone, planned)
+        for drone, planned in report.landed
+        if planned != report.turn
+    ]

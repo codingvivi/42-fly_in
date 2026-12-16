@@ -8,6 +8,7 @@ from pathlib import Path
 from pydantic import TypeAdapter, ValidationError
 
 from .model import (
+    UNLIMITED,
     Connection,
     Drone,
     Location,
@@ -210,6 +211,7 @@ class MapParser:
             raise ParseError(line_nbr, "nb_drones must be positive")
 
         self._drones = frozenset(Drone(id=nbr) for nbr in range(1, count + 1))
+        logger.debug("line %d: nb_drones %d", line_nbr, count)
 
     # ~~~~~ Parser functions ~~~~~
     def _parse_zone(
@@ -243,14 +245,14 @@ class MapParser:
         self._zones[name] = zone
         # lazy %-args, not an f-string: no __str__ cost when logging is off
         logger.debug(
-            "line %d: %s %r at (%d, %d), %s, capacity %d",
+            "line %d: %s %r at (%d, %d), %s, capacity %s",
             line_nbr,
             keyword,
             name,
             coordinates.x,
             coordinates.y,
             attributes.type,
-            zone.capacity,
+            "unlimited" if zone.capacity == UNLIMITED else zone.capacity,
         )
 
         if keyword is Keyword.START:

@@ -1,5 +1,6 @@
 """Replaying a plan turn by turn: who departs when, and every move."""
 
+import logging
 from typing import NamedTuple
 
 from .lane import Lane
@@ -13,6 +14,11 @@ from .model import (
 )
 from .occupancy import Occupancy
 from .planning import Plan
+
+logger = logging.getLogger(__name__)
+
+# how many drone names a lane's debug line lists before cutting off
+_MAX_LISTED = 8
 
 
 class Flight(NamedTuple):
@@ -54,11 +60,50 @@ def flights(network: Network, plan: Plan) -> list[Flight]:
     for drone, i in zip(drones, plan.assignment, strict=True):
         result.append(Flight(drone, plan.lanes[i], sent[i] + 1))
         sent[i] += 1
+
+    if logger.isEnabledFor(logging.DEBUG):
+        for i, n in enumerate(sent):
+            if n == 0:
+                logger.debug("lane %d: no drones", i)
+                continue
+            names = [str(f.drone) for f in result if f.lane is plan.lanes[i]]
+            listed = ", ".join(names[:_MAX_LISTED])
+            if n > _MAX_LISTED:
+                listed += f", ... ({n} in all)"
+            logger.debug("lane %d: %s, departing turns 1-%d", i, listed, n)
     return result
 
 
 Turn = dict[Drone, Occupiable]
 """One turn's moves: where each drone that moved ended up."""
+
+
+class TurnReport(NamedTuple):
+    """The state of the fleet after one turn, for -v / -vv output.
+
+    turn      -- the turn this describes, counting from 1
+    departed  -- drones that left start this turn
+    landed    -- (drone, planned landing turn) for drones that reached
+                 end this turn
+    waiting   -- drones still at start, not yet departed
+    in_zones  -- drones in a zone other than start and end
+    in_flight -- drones on a connection, flying into a restricted zone
+    delivered -- drones at end, this turn's included
+    zones     -- (zone, drones in it) for every occupied zone except
+                 start and end, by name
+    links     -- (connection, drones that started crossing it) for every
+                 connection used this turn, by name
+    """
+
+    turn: int
+    departed: list[Drone]
+    landed: list[tuple[Drone, int]]
+    waiting: int
+    in_zones: int
+    in_flight: int
+    delivered: int
+    zones: list[tuple[Zone, int]]
+    links: list[tuple[Connection, int]]
 
 
 class Simulation:
@@ -68,12 +113,18 @@ class Simulation:
     drone takes off on its departs turn and then moves every turn until
     it lands. If the plan is sound nothing ever collides; if it isn't,
     the turn that breaks a rule raises ValueError.
+
+    With track on, every turn also appends a TurnReport to reports.
     """
 
-    def __init__(self, network: Network, plan: Plan) -> None:
+    def __init__(
+        self, network: Network, plan: Plan, track: bool = False
+    ) -> None:
         """Turn the plan into flights and put every drone at start."""
         self.network = network
         self.flights = flights(network, plan)
+        self.track = track
+        self.reports: list[TurnReport] = []
         self.occupancy = Occupancy(network.drones, network.start)
         # index into its lane of the last zone each drone reached
         self._pos: dict[Drone, int] = {f.drone: 0 for f in self.flights}
@@ -93,6 +144,7 @@ class Simulation:
         log: list[Turn] = []
         while not self.done():
             log.append(self.step(len(log) + 1))
+        logger.debug("simulation done: %d turn(s)", len(log))
         return log
 
     def step(self, turn: int) -> Turn:
@@ -141,5 +193,46 @@ class Simulation:
             if isinstance(target, Zone):
                 self._pos[drone] += 1
 
+        if self.track:
+            self.reports.append(self._report(turn, moves, link_use))
+
         # return moves for printing and logging
         return moves
+
+    def _report(
+        self, turn: int, moves: Turn, link_use: dict[Connection, int]
+    ) -> TurnReport:
+        """Snapshot the fleet after turn's moves have been committed."""
+        start, end = self.network.start, self.network.end
+        departed = [f.drone for f in self.flights if f.departure_turn == turn]
+        # n-th drone on a lane departs on n + 1
+        # and lands on L + n
+        landed = [
+            (f.drone, f.departure_turn + f.lane.length - 1)
+            for f in self.flights
+            if moves.get(f.drone) == end
+        ]
+        waiting = sum(f.departure_turn > turn for f in self.flights)
+        # if current occupancy is a connection
+        in_flight = sum(
+            isinstance(self.occupancy[f.drone], Connection)
+            for f in self.flights
+        )
+        delivered = self.occupancy.occupants(end)
+        zones = [
+            (zone, self.occupancy.occupants(zone))
+            for zone in sorted(self.network.zones, key=lambda z: z.name)
+            if zone not in (start, end) and self.occupancy.occupants(zone)
+        ]
+        links = sorted(link_use.items(), key=lambda kv: kv[0].name)
+        return TurnReport(
+            turn,
+            departed,
+            landed,
+            waiting,
+            len(self.flights) - waiting - in_flight - delivered,
+            in_flight,
+            delivered,
+            zones,
+            links,
+        )
