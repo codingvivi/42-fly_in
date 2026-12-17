@@ -23,7 +23,7 @@ except start and end, which hold any number.
 The program reads the map,
 plans which routes the drones take and when each one leaves,
 then replays that plan turn by turn,
-checking every movement and capacity rule as it goes.
+checking every capacity rule as it goes.
 It prints one line per turn,
 listing every drone that moved and where it moved to.
 

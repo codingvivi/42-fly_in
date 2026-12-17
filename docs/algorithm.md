@@ -384,8 +384,8 @@ a lane's *n*-th drone (from 0) leaves on turn *n + 1*.
 Waiting anywhere else would block the drone behind it.
 
 The simulation does not trust any of this.
-It checks every rule on every turn,
-and raises if one is ever broken
+It checks every zone and connection capacity on every turn,
+and raises if one is ever exceeded
 (see [The main loop](code-walkthrough.md#the-main-loop-simulation)).
 
 ## Complexity

@@ -80,12 +80,18 @@ in five steps:
 1. **Simulate.**
    `Simulation(network, plan).run()` returns the turn log.
 1. **Print.**
-   One line per turn,
-   colored if stdout is a terminal,
-   then the stats at `-v`.
+   One line per turn on stdout,
+   colored if stdout is a terminal.
+   At `-v`, each turn line is followed on stderr
+   by that turn's zone and connection use,
+   and at `-vv` by where the fleet is and who departed and landed.
+   The stats come last, at `-v`.
 
-Expected failures (a bad map, an unreachable end)
-are caught and printed as one line on stderr with exit code 1.
+Failures are printed as one line on stderr with exit code 1:
+any error while parsing (a bad map, a missing or unreadable file),
+an unreachable end,
+and the checks that guard against planning bugs
+(a capacity broken during the simulation, opposing flow on a connection).
 The full traceback is only shown at `-vv`.
 Anything else is a bug and is left to crash loudly.
 
@@ -147,8 +153,7 @@ Anything else is a bug and is left to crash loudly.
   used for start and end.
 - [`ZoneType`](../src/fly_in/model/zone.py):
   an enum of the four zone types,
-  which also answers the questions the rest of the code asks about a type:
-  `cost`, `is_passable`, `is_preferred`.
+  that stores  `cost`, `is_passable` and `is_preferred` from the spec.
 - [`Connection`](../src/fly_in/model/connection.py):
   a name, exactly two zones (a `frozenset`) and `max_link_capacity`,
   plus `connected_to(zone)` for the zone at the other end.
@@ -232,6 +237,15 @@ a planning bug shows up as a capacity error,
 not as silently wrong output.
 The tests check that every drone lands on the turn the plan predicted.
 
+With `track=True`,
+which `main` sets whenever `-v` is on,
+every `step` also appends a [`TurnReport`](../src/fly_in/simulation.py)
+to `reports`:
+who departed and landed this turn (with each landing's planned turn),
+how many drones are waiting, in zones, in flight and delivered,
+and how full every occupied zone and every used connection is.
+Plain runs leave it off and build no reports.
+
 ## Occupancy
 
 [`Occupancy`](../src/fly_in/occupancy.py) is where every drone is right now:
@@ -246,3 +260,9 @@ turns each turn's moves into `D<id>-<place>` sorted by drone id
 (`format_turn`),
 paints them (`paint`),
 and computes the secondary metrics (`stats`, `Stats`).
+
+It also turns each `TurnReport` into the lines printed between the turn lines:
+`format_occupancy` for zone and connection use against capacity at `-v`,
+`format_fleet` for the fleet, departures and landings at `-vv`.
+`late_landings` lists drones that landed on a different turn than planned;
+`main` logs each one as a warning, which should never happen.
